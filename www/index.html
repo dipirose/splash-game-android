@@ -744,10 +744,10 @@
     <p id="msgText"></p>
     <p class="goal" id="goalLine"></p>
     <div class="legend">
-      <div>Wave · clears row + column</div>
-      <div>Bomb · blasts 3×3</div>
-      <div>2×2 square · Splash too</div>
-      <div>Pearl · clears one colour</div>
+      <div>Wave · match 4 in a line</div>
+      <div>Bomb · match 5 in an L or T</div>
+      <div>Splash · match a 2×2 square</div>
+      <div>Pearl · match 5 in a line</div>
       <div>Ice · crush it with matches</div>
       <div>Crate · one match beside it breaks it</div>
       <div>Pair specials for a bigger blast</div>
@@ -1209,7 +1209,7 @@ const TYPES = ITEM_KINDS.map((kind, i) => ({
 }));
 
 // Special piece IDs live outside TYPES
-const WAVE = 'wave', PUFFER = 'puffer', PEARL = 'pearl';
+const WAVE = 'wave', PUFFER = 'puffer', PEARL = 'pearl', SPLASH = 'splash';
 
 // ================= Grid state =================
 const COLS = 8, ROWS = 8;
@@ -1253,7 +1253,7 @@ const LOOKS = {
     cellTop: 'rgba(255,247,225,.11)', cellBot: 'rgba(9,13,38,.60)',
     cellLight: 'rgba(255,247,225,.07)', cellDark: 'rgba(0,0,0,.12)',
     weed: '#26305f', vignette: .42, bubble: 'rgba(235,240,255,.15)', fishTint: .55,
-    gems: ['#e2eeff', '#ec1e63', '#3f6bee', '#0fa86e', '#8b4fe0', '#efab33', '#c2271f', '#9ccc3c', '#22c4c4'],
+    gems: ['#e2eeff', '#ec1e63', '#3f6bee', '#0fa86e', '#8b4fe0', '#efab33', '#c2271f', '#f08a2f', '#3fc4f0'],
     waveLight: '#f7e9c8', waveDeep: '#3f57b8', puffer: '#e8b05e', pufferDeep: '#b0603f'
   },
   velvet: {
@@ -1268,7 +1268,7 @@ const LOOKS = {
     cellTop: 'rgba(255,240,210,.13)', cellBot: 'rgba(28,8,52,.62)',
     cellLight: 'rgba(255,240,210,.08)', cellDark: 'rgba(0,0,0,.14)',
     weed: '#3a1f5e', vignette: .45, bubble: 'rgba(240,225,255,.16)', fishTint: .55,
-    gems: ['#e2eeff', '#ec1e63', '#3f6bee', '#0fa86e', '#8b4fe0', '#efab33', '#c2271f', '#9ccc3c', '#22c4c4'],
+    gems: ['#e2eeff', '#ec1e63', '#3f6bee', '#0fa86e', '#8b4fe0', '#efab33', '#c2271f', '#f08a2f', '#3fc4f0'],
     waveLight: '#fff0c6', waveDeep: '#5b3aa8', puffer: '#e8b05e', pufferDeep: '#8f5a3f'
   },
   pearl: {
@@ -1283,7 +1283,7 @@ const LOOKS = {
     cellTop: 'rgba(255,255,255,.10)', cellBot: 'rgba(20,16,45,.55)',
     cellLight: 'rgba(255,255,255,.06)', cellDark: 'rgba(0,0,0,.1)',
     weed: '#3b2f6b', vignette: .34, bubble: 'rgba(207,239,255,.16)', fishTint: .55,
-    gems: ['#e2eeff', '#ec1e63', '#3f6bee', '#0fa86e', '#8b4fe0', '#efab33', '#c2271f', '#9ccc3c', '#22c4c4'],
+    gems: ['#e2eeff', '#ec1e63', '#3f6bee', '#0fa86e', '#8b4fe0', '#efab33', '#c2271f', '#f08a2f', '#3fc4f0'],
     waveLight: '#cfeaff', waveDeep: '#3f7fd6', puffer: '#f4a261', pufferDeep: '#e76f51'
   },
   rose: {
@@ -1298,7 +1298,7 @@ const LOOKS = {
     cellTop: 'rgba(255,235,225,.14)', cellBot: 'rgba(60,22,30,.5)',
     cellLight: 'rgba(255,235,225,.08)', cellDark: 'rgba(0,0,0,.12)',
     weed: '#6b2f3d', vignette: .34, bubble: 'rgba(255,225,210,.16)', fishTint: .55,
-    gems: ['#e2eeff', '#ec1e63', '#3f6bee', '#0fa86e', '#8b4fe0', '#efab33', '#c2271f', '#9ccc3c', '#22c4c4'],
+    gems: ['#e2eeff', '#ec1e63', '#3f6bee', '#0fa86e', '#8b4fe0', '#efab33', '#c2271f', '#f08a2f', '#3fc4f0'],
     waveLight: '#ffe6d4', waveDeep: '#c2705a', puffer: '#f4a261', pufferDeep: '#c85a3f'
   },
   emerald: {
@@ -1313,7 +1313,7 @@ const LOOKS = {
     cellTop: 'rgba(255,255,255,.09)', cellBot: 'rgba(4,28,22,.6)',
     cellLight: 'rgba(255,255,255,.05)', cellDark: 'rgba(0,0,0,.12)',
     weed: '#1d5c46', vignette: .34, bubble: 'rgba(200,255,235,.14)', fishTint: .55,
-    gems: ['#e2eeff', '#ec1e63', '#3f6bee', '#0fa86e', '#8b4fe0', '#efab33', '#c2271f', '#9ccc3c', '#22c4c4'],
+    gems: ['#e2eeff', '#ec1e63', '#3f6bee', '#0fa86e', '#8b4fe0', '#efab33', '#c2271f', '#f08a2f', '#3fc4f0'],
     waveLight: '#c8f5e2', waveDeep: '#2f8f74', puffer: '#e6c37c', pufferDeep: '#a07c34'
   }
 };
@@ -3683,7 +3683,7 @@ function trySwap(a, b) {
   if (!pa || !pb) { sfx.invalid(); return; }   // empty cell (a hole or a gap left by a cascade): nothing to swap
   if (pa.chest || pb.chest) { sfx.invalid(); return; } // treasures can't be moved
   if (immovable(pa) || immovable(pb)) { sfx.invalid(); return; } // boxed/chained/stoned pieces are locked
-  const isSpecial = p => p.t === WAVE || p.t === PUFFER || p.t === PEARL;
+  const isSpecial = p => p.t === WAVE || p.t === PUFFER || p.t === PEARL || p.t === SPLASH;
   // any swap involving a special piece activates it
   if (isSpecial(pa) || isSpecial(pb)) {
     busy = true;
@@ -3789,14 +3789,22 @@ function handleMatches(matches) {
     if (run.length >= 5) {
       const mid = run[Math.floor(run.length / 2)];
       if (!used.has(mid.r + ',' + mid.c)) { creations.push({ ...mid, type: PEARL }); used.add(mid.r + ',' + mid.c); }
-    } else if (run.length === 4) {
+    } else if (run.length === 4 && !run.square) {
       const mid = run[1];
       if (!used.has(mid.r + ',' + mid.c)) { creations.push({ ...mid, type: WAVE }); used.add(mid.r + ',' + mid.c); }
     }
   }
+  // a 2×2 square makes a Splash gem, which clears both diagonals
+  for (const run of matches) {
+    if (!run.square) continue;
+    const first = run[0];
+    if (used.has(first.r + ',' + first.c)) continue;
+    creations.push({ r: first.r, c: first.c, type: SPLASH }); used.add(first.r + ',' + first.c);
+  }
   // L/T detection: cell in both a horizontal and vertical run of >=3
   const hCells = new Set(), vCells = new Set();
   for (const run of matches) {
+    if (run.square) continue;   // a square makes its own gem above
     const horiz = run.length > 1 && run[0].r === run[1].r;
     for (const p of run) (horiz ? hCells : vCells).add(p.r + ',' + p.c);
   }
@@ -3846,8 +3854,8 @@ function handleMatches(matches) {
     summonFairyGodmother(W + 60, H * .2, 2.6);
     shake = Math.max(shake, .4);
   } else if (hasSquare) {
-    // DRAMATIC 2×2 SQUARE: burst in all four diagonal directions
-    floaters.push({ text: '🌊 SPLASH!', x: W / 2, y: boardY + ROWS * cell / 2 - 70, vy: -14, life: 1.3, t: 1.3, color: '#bdefff', size: 40, outline: true });
+    // DRAMATIC 2×2 SQUARE: a Splash gem, burst in all four diagonal directions
+    floaters.push({ text: '💧 SPLASH GEM!', x: W / 2, y: boardY + ROWS * cell / 2 - 70, vy: -14, life: 1.3, t: 1.3, color: '#bdefff', size: 38, outline: true });
     const run = matches.find(m => m.square);
     if (run) {
       const a = cellCenter(run[0].r, run[0].c), b = cellCenter(run[3].r, run[3].c);
@@ -4003,6 +4011,14 @@ function clearPiece(r, c) {
     shake = Math.max(shake, .35);
     ripples.push({ x: center.x, y: center.y, r: 10, life: .5, color: '#ff9f68' });
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) clearPiece(r + dr, c + dc);
+  } else if (p.t === SPLASH) {
+    sfx.boom();
+    shake = Math.max(shake, .3);
+    ripples.push({ x: center.x, y: center.y, r: 10, life: .5, color: '#9ff0ff' });
+    for (let d = 1; d <= 2; d++) {
+      clearPiece(r + d, c + d); clearPiece(r + d, c - d);
+      clearPiece(r - d, c + d); clearPiece(r - d, c - d);
+    }
   }
 }
 function clearAllOfColor(colorIdx) {
@@ -4238,6 +4254,7 @@ el('netBtn').addEventListener('click', () => {
 
 // ================= FX =================
 function colorOf(t) {
+  if (t === SPLASH) return '#9ff0ff';
   if (t === WAVE || t === PUFFER) return '#ffd93d';
   return TYPES[t] ? TYPES[t].color : '#fff';
 }
@@ -4247,7 +4264,7 @@ function hexA(hex, a) {
   return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a.toFixed(3) + ')';
 }
 // fairy-dust: twinkling star sprites that drift upward (spawned by big matches/combos)
-// the Fairy Godmother of the Reef: glass wings, magic wand, sparkles (celebrations)
+// the Crystal Fairy: a crystal-world spirit with faceted wings that blinks like a firefly
 function summonFairyGodmother(fromX, fromY, duration) {
   fairyGodmother = {
     t: duration || 2.6, t0: duration || 2.6, age: 0,
@@ -4403,6 +4420,26 @@ function drawPiece(p, r, c) {
     ctx.globalAlpha = .32 + .3 * Math.sin(elapsed * 5);
     ctx.strokeStyle = '#f2c66a'; ctx.lineWidth = s * .11;
     ctx.beginPath(); ctx.arc(0, 0, s * 1.36, 0, 7); ctx.stroke();
+    ctx.globalAlpha = 1;
+  } else if (p.t === SPLASH) {
+    // splash gem: a bright disc with one spike in each corner
+    const g = ctx.createRadialGradient(-s * .3, -s * .34, s * .1, 0, 0, s * 1.02);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(.5, '#cdf2ff'); g.addColorStop(1, '#2f8fbf');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, s * .9, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = s * .11; ctx.stroke();
+    // four diagonal spikes: the shape says "clears the corners"
+    ctx.fillStyle = '#eafcff';
+    for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+      ctx.save(); ctx.rotate(dx * dy > 0 ? Math.PI / 4 : -Math.PI / 4);
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 1.4); ctx.lineTo(s * .2, -s * .8); ctx.lineTo(-s * .2, -s * .8);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = .4 + .25 * Math.sin(elapsed * 6);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, s * 1.2, 0, 7); ctx.stroke();
     ctx.globalAlpha = 1;
   } else if (p.t === PEARL) {
     // pearl in shell — rainbow
@@ -4639,10 +4676,10 @@ function draw() {
     const p = grid[r] && grid[r][c];
     if (!p) continue;
     const cc = cellCenter(r, c);
-    if (p.t === WAVE || p.t === PUFFER || p.t === PEARL) {
+    if (p.t === WAVE || p.t === PUFFER || p.t === PEARL || p.t === SPLASH) {
       const pulse = .5 + .5 * Math.sin(elapsed * 4 + r + c);
       const aura = ctx.createRadialGradient(cc.x, cc.y, cell * .2, cc.x, cc.y, cell * .62);
-      const acol = p.t === WAVE ? '190,240,255' : p.t === PUFFER ? '255,190,140' : '255,250,220';
+      const acol = p.t === WAVE ? '190,240,255' : p.t === PUFFER ? '255,190,140' : p.t === SPLASH ? '150,240,255' : '255,250,220';
       aura.addColorStop(0, 'rgba(' + acol + ',' + (.28 + .2 * pulse) + ')');
       aura.addColorStop(1, 'rgba(' + acol + ',0)');
       ctx.fillStyle = aura;
@@ -4871,73 +4908,109 @@ function drawFX() {
     fctx.beginPath(); fctx.arc(f.x, f.y, r * .55, 0, 7); fctx.fill();
   }
   fctx.globalAlpha = 1;
-  // the Fairy Godmother of the Reef
+  // the Crystal Fairy: gem head, faceted wings, a wand, and a firefly blink
   if (fairyGodmother) {
     const fg = fairyGodmother;
     const k = fg.t / fg.t0;
     const fade = Math.min(1, Math.min(fg.age * 3, k * 2.5)); // fade in & out
-    fctx.save();
-    fctx.globalAlpha = Math.max(0, Math.min(1, fade));
+    const T = theme();
+    const pulse = .5 + .5 * Math.abs(Math.sin(fg.age * 4.2));   // the firefly breath
+    const flash = Math.pow(Math.max(0, Math.sin(fg.age * 4.2)), 8); // short bright peak
+    const A = Math.max(0, Math.min(1, fade * (.62 + .38 * pulse)));
     const bob = Math.sin(fg.age * 3.2) * 5;
     const x = fg.x, y = fg.y + bob;
-    const s = 1.15;
-    // glow aura
-    const aur = fctx.createRadialGradient(x, y, 4, x, y, 85 * s);
-    aur.addColorStop(0, 'rgba(255,240,190,.4)'); aur.addColorStop(1, 'rgba(255,240,190,0)');
-    fctx.fillStyle = aur;
-    fctx.beginPath(); fctx.arc(x, y, 85 * s, 0, 7); fctx.fill();
-    // glass wings (two pairs, translucent, slowly flapping)
-    const flap = Math.sin(fg.age * 9) * .35;
-    fctx.fillStyle = 'rgba(200,240,255,.34)';
-    fctx.strokeStyle = 'rgba(255,255,255,.75)'; fctx.lineWidth = 1.6;
-    for (const wingSide of [-1, 1]) {
-      fctx.save();
-      fctx.translate(x + wingSide * 8 * s, y - 6 * s);
-      fctx.rotate(wingSide * (.5 + flap));
-      fctx.beginPath(); fctx.ellipse(wingSide * 20 * s, -14 * s, 13 * s, 22 * s, wingSide * .5, 0, 7); fctx.fill(); fctx.stroke(); // upper
-      fctx.beginPath(); fctx.ellipse(wingSide * 15 * s, 6 * s, 9 * s, 15 * s, wingSide * .2, 0, 7); fctx.fill(); fctx.stroke();  // lower
-      fctx.restore();
-    }
-    // dress
-    fctx.fillStyle = '#b98ef0';
-    fctx.beginPath();
-    fctx.moveTo(x - 9 * s, y - 6 * s); fctx.quadraticCurveTo(x - 15 * s, y + 16 * s, x, y + 26 * s);
-    fctx.quadraticCurveTo(x + 15 * s, y + 16 * s, x + 9 * s, y - 6 * s); fctx.closePath(); fctx.fill();
-    // head + hair
-    fctx.fillStyle = '#ffe0c2';
-    fctx.beginPath(); fctx.arc(x, y - 14 * s, 8.5 * s, 0, 7); fctx.fill();
-    fctx.fillStyle = '#7a5cff';
-    fctx.beginPath(); fctx.arc(x, y - 17 * s, 8.8 * s, Math.PI, 0); fctx.fill();
-    fctx.beginPath(); fctx.arc(x - 7 * s, y - 10 * s, 3.4 * s, 0, 7); fctx.fill();
-    fctx.beginPath(); fctx.arc(x + 7 * s, y - 10 * s, 3.4 * s, 0, 7); fctx.fill();
-    // face
-    fctx.fillStyle = '#333';
-    fctx.beginPath(); fctx.arc(x - 3 * s, y - 13.5 * s, 1.3 * s, 0, 7); fctx.arc(x + 3 * s, y - 13.5 * s, 1.3 * s, 0, 7); fctx.fill();
-    fctx.strokeStyle = '#c46a6a'; fctx.lineWidth = 1.2;
-    fctx.beginPath(); fctx.arc(x, y - 10.5 * s, 3 * s, .15 * Math.PI, .85 * Math.PI); fctx.stroke();
-    // magic wand + star tip + sparkles
-    const wx = x + 22 * s, wy = y - 26 * s;
-    fctx.strokeStyle = '#c98850'; fctx.lineWidth = 2.4; fctx.lineCap = 'round';
-    fctx.beginPath(); fctx.moveTo(x + 8 * s, y - 2 * s); fctx.lineTo(wx, wy); fctx.stroke();
-    const tw = 1 + .25 * Math.sin(fg.age * 10);
-    fctx.fillStyle = '#ffe9a3';
+    const s = 1.3;
+    // a cut crystal facet: a diamond with a bright rim
+    const diamond = (cx, cy, rx, ry, rot, al) => {
+      fctx.save(); fctx.translate(cx, cy); fctx.rotate(rot);
+      fctx.globalAlpha = al;
+      fctx.beginPath();
+      fctx.moveTo(0, -ry); fctx.lineTo(rx, 0); fctx.lineTo(0, ry); fctx.lineTo(-rx, 0);
+      fctx.closePath(); fctx.fill(); fctx.stroke(); fctx.restore();
+    };
     fctx.save();
-    fctx.translate(wx, wy); fctx.rotate(fg.age * 2); fctx.scale(tw, tw);
+    // halo: swells on every blink, like a lamp in the dark
+    const aur = fctx.createRadialGradient(x, y, 4, x, y, (80 + flash * 26) * s);
+    aur.addColorStop(0, 'rgba(232,222,255,' + (.16 + flash * .34).toFixed(3) + ')');
+    aur.addColorStop(.5, 'rgba(206,186,255,' + (.08 + flash * .14).toFixed(3) + ')');
+    aur.addColorStop(1, 'rgba(206,186,255,0)');
+    fctx.globalAlpha = fade * (.6 + .4 * pulse);
+    fctx.fillStyle = aur;
+    fctx.beginPath(); fctx.arc(x, y, (80 + flash * 26) * s, 0, 7); fctx.fill();
+    // a warm core behind the body lifts her off the purple board
+    const core = fctx.createRadialGradient(x, y + 4 * s, 2, x, y + 4 * s, 27 * s);
+    core.addColorStop(0, 'rgba(255,250,240,' + (.26 + flash * .3).toFixed(3) + ')');
+    core.addColorStop(1, 'rgba(255,250,240,0)');
+    fctx.globalAlpha = fade;
+    fctx.fillStyle = core;
+    fctx.beginPath(); fctx.arc(x, y + 4 * s, 27 * s, 0, 7); fctx.fill();
+    // wings: four frosted shards, each with a lit inner face
+    const flap = Math.sin(fg.age * 9) * .28;
+    fctx.strokeStyle = 'rgba(255,252,238,.95)'; fctx.lineWidth = 1.6;
+    fctx.fillStyle = 'rgba(222,208,255,.55)';
+    diamond(x - 17 * s, y - 15 * s, 9 * s, 16 * s, -.5 - flap, A * .95);
+    diamond(x + 17 * s, y - 15 * s, 9 * s, 16 * s, .5 + flap, A * .95);
+    diamond(x - 12 * s, y + 3 * s, 6 * s, 11 * s, -.25 - flap * .6, A * .8);
+    diamond(x + 12 * s, y + 3 * s, 6 * s, 11 * s, .25 + flap * .6, A * .8);
+    fctx.fillStyle = 'rgba(255,255,255,.5)';
+    diamond(x - 17 * s, y - 18 * s, 3.4 * s, 7 * s, -.5 - flap, A * .8);
+    diamond(x + 17 * s, y - 18 * s, 3.4 * s, 7 * s, .5 + flap, A * .8);
+    // crystal gown: narrow at the waist, a lit left face
+    const gown = fctx.createLinearGradient(x, y - 8 * s, x, y + 26 * s);
+    gown.addColorStop(0, '#f3ecff'); gown.addColorStop(.42, '#c9aef5'); gown.addColorStop(1, '#5f3fa8');
+    fctx.globalAlpha = A; fctx.fillStyle = gown;
     fctx.beginPath();
-    for (let i = 0; i < 5; i++) {
-      const a = -Math.PI / 2 + i * 2 * Math.PI / 5;
-      const a2 = a + Math.PI / 5;
-      fctx.lineTo(Math.cos(a) * 8, Math.sin(a) * 8);
-      fctx.lineTo(Math.cos(a2) * 3.4, Math.sin(a2) * 3.4);
+    fctx.moveTo(x - 4 * s, y - 5 * s); fctx.lineTo(x + 4 * s, y - 5 * s);
+    fctx.lineTo(x + 9 * s, y + 21 * s); fctx.lineTo(x, y + 26 * s); fctx.lineTo(x - 9 * s, y + 21 * s);
+    fctx.closePath(); fctx.fill();
+    fctx.strokeStyle = T.frame; fctx.lineWidth = 1.3; fctx.stroke();
+    fctx.fillStyle = 'rgba(255,255,255,.34)';
+    fctx.beginPath();
+    fctx.moveTo(x - 4 * s, y - 5 * s); fctx.lineTo(x - 9 * s, y + 21 * s); fctx.lineTo(x - 2 * s, y + 24 * s);
+    fctx.closePath(); fctx.fill();
+    // head: a cut gem under a gold circlet
+    const hx = x, hy = y - 16 * s;
+    const gem = fctx.createLinearGradient(hx - 6 * s, hy - 8 * s, hx + 6 * s, hy + 8 * s);
+    gem.addColorStop(0, '#ffffff'); gem.addColorStop(.45, '#e9dcff'); gem.addColorStop(1, '#9a76d6');
+    fctx.fillStyle = gem;
+    fctx.beginPath();
+    fctx.moveTo(hx, hy - 8 * s); fctx.lineTo(hx + 6.4 * s, hy - .5 * s);
+    fctx.lineTo(hx, hy + 8 * s); fctx.lineTo(hx - 6.4 * s, hy - .5 * s);
+    fctx.closePath(); fctx.fill();
+    fctx.strokeStyle = 'rgba(255,248,226,.9)'; fctx.lineWidth = 1.2; fctx.stroke();
+    fctx.fillStyle = 'rgba(255,255,255,.4)';
+    fctx.beginPath();
+    fctx.moveTo(hx, hy - 8 * s); fctx.lineTo(hx - 6.4 * s, hy - .5 * s); fctx.lineTo(hx, hy + 2 * s);
+    fctx.closePath(); fctx.fill();
+    fctx.strokeStyle = T.gold; fctx.lineWidth = 1.8;
+    fctx.beginPath(); fctx.arc(hx, hy - 2 * s, 6.2 * s, Math.PI * 1.1, Math.PI * 1.9); fctx.stroke();
+    fctx.fillStyle = T.gold2;
+    fctx.beginPath(); fctx.arc(hx, hy - 9.5 * s, 1.9 * s, 0, 7); fctx.fill();
+    // eyes are little lamps: they dim with the blink
+    fctx.fillStyle = 'rgba(84,54,146,' + (.5 + .5 * pulse).toFixed(2) + ')';
+    fctx.beginPath();
+    fctx.arc(hx - 2.3 * s, hy + 1.4 * s, 1.2 * s, 0, 7); fctx.arc(hx + 2.3 * s, hy + 1.4 * s, 1.2 * s, 0, 7);
+    fctx.fill();
+    // crystal wand with a four point star
+    const wx = x + 17 * s, wy = y - 25 * s;
+    fctx.strokeStyle = T.gold; fctx.lineWidth = 2.6; fctx.lineCap = 'round';
+    fctx.beginPath(); fctx.moveTo(x + 6 * s, y + 2 * s); fctx.lineTo(wx, wy); fctx.stroke();
+    fctx.save();
+    fctx.translate(wx, wy); fctx.rotate(fg.age * 1.6); fctx.scale(1 + .3 * flash, 1 + .3 * flash);
+    fctx.fillStyle = T.gold2;
+    fctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, r = (i % 2 ? 3 : 8) * s;
+      fctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
     }
     fctx.closePath(); fctx.fill();
     fctx.restore();
-    // wand dust trail
-    for (let i = 0; i < 3; i++) {
-      const dp = (fg.age * 2 + i * .33) % 1;
-      fctx.globalAlpha = (1 - dp) * .8;
-      fctx.fillStyle = '#fff7c2';
-      fctx.beginPath(); fctx.arc(wx - dp * 26, wy + dp * 30 + Math.sin(dp * 9) * 4, 2.2, 0, 7); fctx.fill();
+    // crystal dust, brighter on every blink
+    for (let i = 0; i < 4; i++) {
+      const dp = (fg.age * 1.6 + i * .25) % 1;
+      fctx.globalAlpha = (1 - dp) * (.3 + .6 * pulse);
+      fctx.fillStyle = i % 2 ? '#d9c8ff' : '#fff0c6';
+      fctx.beginPath(); fctx.arc(wx - dp * 22, wy + dp * 30 + Math.sin(dp * 9) * 4, 2 + (1 - dp), 0, 7); fctx.fill();
     }
     fctx.globalAlpha = 1;
     fctx.restore();
@@ -4964,7 +5037,7 @@ newGrid();
 makeGoal();
 gridReady = true;  el('coinLine').textContent = coins > 0 ? '🪙 ' + coins : '';
   el('settingsBtn2').addEventListener('click', () => openSettings());
-el('msgText').innerHTML = 'Swap two gems to line up <b>3 or more</b>.<br>Match 4s, L/Ts and 5s for:<br>Wave · Bomb gem · Pearl<br><b>Pair two specials for combo blasts!</b>';  refreshMenu();
+el('msgText').innerHTML = 'Swap two gems to line up <b>3 or more</b>.<br>Match 4 in a line for a Wave, a 2×2 for a Splash,<br>5 in an L or T for a Bomb, 5 in a line for a Pearl.<br><b>Pair two specials for combo blasts!</b>';  refreshMenu();
   // daily bonus habit loop: auto-opens when something is claimable
   if (calReady() || nextStarChest() || piggy >= REWARDS.piggy.full) openRewards();
   else if (questsReady() && featureUnlocked('quests')) openQuests();
