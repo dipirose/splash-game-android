@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Spell Catcher 🧺</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #1a1a2e; touch-action: none; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Comic Sans MS', 'Chalkboard SE', 'Segoe UI', sans-serif;
+  }
+  #wrap { position: relative; width: 100%; height: 100%; max-width: 560px; max-height: 800px; }
+  canvas { display: block; width: 100%; height: 100%; border-radius: 12px; }
+
+  #overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: rgba(26,26,46,.86); backdrop-filter: blur(4px);
+    color: #fff; padding: 24px; border-radius: 12px; z-index: 5;
+  }
+  #overlay.hidden { display: none; }
+  #overlay h1 {
+    font-size: clamp(28px, 8vw, 44px); color: #ffd93d;
+    text-shadow: 0 3px 0 #c9a227, 0 6px 18px rgba(0,0,0,.5); margin-bottom: 6px;
+  }
+  #overlay h2 { font-size: clamp(20px, 6vw, 30px); margin-bottom: 14px; color: #7bdff2; }
+  #overlay p  { font-size: clamp(14px, 4vw, 17px); color: #cfd8ff; margin: 4px 0; max-width: 420px; line-height: 1.5; }
+  #overlay .word { font-size: 26px; letter-spacing: 6px; color: #ffd93d; margin: 10px 0; font-weight: bold; }
+  .btn {
+    margin-top: 18px; padding: 14px 34px; font-size: 20px; font-family: inherit;
+    background: linear-gradient(180deg, #ffd93d, #f0b429); color: #5a3e00;
+    border: none; border-radius: 999px; cursor: pointer; font-weight: bold;
+    box-shadow: 0 4px 0 #b57e14, 0 8px 20px rgba(0,0,0,.4);
+    transition: transform .08s;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #b57e14; }
+  #hud { position: absolute; top: 0; left: 0; right: 0; padding: 10px 14px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 3; color: #fff; font-weight: bold; }
+  .pill {
+    background: rgba(0,0,0,.35); border-radius: 999px; padding: 6px 14px;
+    font-size: 15px; text-shadow: 0 1px 2px #000;
+  }
+  #hearts { font-size: 16px; }
+  #muteBtn {
+    position: absolute; top: 10px; right: 14px; z-index: 6;
+    background: rgba(0,0,0,.35); color: #fff; border: none; border-radius: 999px;
+    padding: 6px 12px; font-size: 16px; cursor: pointer; font-family: inherit;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div>
+      <div class="pill">⭐ <span id="score">0</span></div>
+      <div class="pill" style="margin-top:6px">Lv <span id="level">1</span></div>
+      <div class="pill" id="hearts" style="margin-top:6px">❤️❤️❤️</div>
+    </div>
+    <div class="pill" id="targetWord" style="font-size:22px; letter-spacing:4px;">_ _ _ _</div>
+  </div>
+  <button id="muteBtn">🔊</button>
+  <div id="overlay">
+    <h1>🧺 Spell Catcher</h1>
+    <h2 id="subTitle">Catch the letters in order!</h2>
+    <p id="msgText">Catch the right letters <b>in order</b> to spell the word.<br>Wrong letters just break your combo —<br>but miss the right one and you lose a heart! 💔<br><br>⌨️ ← → or A / D &nbsp;·&nbsp; 🖱️ mouse &nbsp;·&nbsp; 👆 touch</p>
+    <button class="btn" id="startBtn">Play ▶</button>
+  </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+// ---------- Setup ----------
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+const wrap = document.getElementById('wrap');
+let W = 560, H = 800;
+
+function resize() {
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = wrap.clientWidth; H = wrap.clientHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- Audio (WebAudio, no assets) ----------
+let actx = null, muted = false;
+function ac() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); return actx; }
+function tone(freq, dur, type, vol, when, slide) {
+  dur = dur || .12; type = type || 'sine'; vol = vol || .18; when = when || 0; slide = slide || 0;
+  if (muted) return;
+  try {
+    const a = ac(), t = a.currentTime + when;
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g); g.connect(a.destination);
+    o.start(t); o.stop(t + dur + .05);
+  } catch (e) {}
+}
+const sfx = {
+  good:  () => { tone(660, .1, 'triangle', .2); tone(880, .12, 'triangle', .18, .07); },
+  great: () => { [523,659,784,1047].forEach((f,i) => tone(f,.14,'triangle',.16,i*.07)); },
+  bad:   () => { tone(200, .25, 'sawtooth', .12, 0, -120); },
+  drop:  () => { tone(300, .18, 'square', .08, 0, -180); },
+  start: () => { [392,523,659].forEach((f,i) => tone(f,.12,'triangle',.15,i*.08)); },
+  over:  () => { [392,330,262,196].forEach((f,i) => tone(f,.22,'sawtooth',.12,i*.15)); }
+};
+
+// ---------- Word bank ----------
+const WORDS = [
+  'cat','dog','sun','bee','cow','pig','fox','owl',
+  'fish','bird','tree','star','frog','moon','rain','book',
+  'apple','house','cloud','tiger','plant','bread','smile','candy',
+  'banana','flower','rocket','castle','monkey','dragon',
+  'rainbow','penguin','butterfly','elephant'
+];
+
+// ---------- State ----------
+const S = { MENU:0, PLAY:1, LEVELUP:2, OVER:3 };
+let state = S.MENU;
+
+let score = 0, level = 1, lives = 3, combo = 0;
+let target = '', nextIdx = 0, letters = [], particles = [];
+let basket = { x: .5, w: .16, targetX: .5 };
+let spawnTimer = 0, spawnInterval = 1.1, tPrev = 0, elapsed = 0;
+let shake = 0, flash = 0, flashColor = '#fff';
+let bestStreak = 0, streak = 0;
+let popup = null; // {text, t, x, y}
+
+const overlay = document.getElementById('overlay');
+const startBtn = document.getElementById('startBtn');
+const el = id => document.getElementById(id);
+
+function setHud() {
+  el('score').textContent = score;
+  el('level').textContent = level;
+  el('hearts').textContent = '❤️'.repeat(Math.max(0,lives)) + '🖤'.repeat(Math.max(0, 3 - lives));
+  el('targetWord').textContent =
+    target ? target.split('').map((c,i) => i < nextIdx ? c.toUpperCase() : '_').join(' ') : '_ _ _ _';
+}
+
+// ---------- Game flow ----------
+function pickWord() {
+  // word length grows with level
+  const minL = Math.min(3 + Math.floor((level - 1) / 2), 7);
+  const pool = WORDS.filter(w => w.length >= minL && w.length <= minL + 1);
+  target = pool[Math.floor(Math.random() * pool.length)];
+  nextIdx = 0;
+}
+
+function startGame() {
+  score = 0; level = 1; lives = 3; combo = 0; streak = 0; bestStreak = 0;
+  letters = []; particles = [];
+  spawnInterval = 1.1; spawnTimer = 0; elapsed = 0;
+  basket.x = .5; basket.targetX = .5;
+  pickWord(); setHud();
+  overlay.classList.add('hidden');
+  state = S.PLAY;
+  sfx.start();
+}
+
+function nextLevel() {
+  level++;
+  score += 50 + level * 10;
+  spawnInterval = Math.max(.55, spawnInterval - .07);
+  const spelled = target;
+  pickWord(); setHud();
+  state = S.LEVELUP;
+  el('subTitle').textContent = 'Level ' + level + '!';
+  el('msgText').innerHTML = 'You spelled <span class="word">' + spelled + '</span><br>Faster letters incoming…';
+  startBtn.textContent = 'Next ▶';
+  overlay.classList.remove('hidden');
+  sfx.great();
+}
+
+function gameOver() {
+  state = S.OVER;
+  el('subTitle').textContent = 'Game Over';
+  el('msgText').innerHTML =
+    'Score: <b style="color:#ffd93d">' + score + '</b> &nbsp;·&nbsp; Level <b>' + level + '</b>' +
+    '<br>Best streak: ' + bestStreak + ' in a row 🔥' +
+    '<br>Words spelled: ' + (level - 1);
+  startBtn.textContent = 'Play Again ▶';
+  overlay.classList.remove('hidden');
+  sfx.over();
+}
+
+startBtn.addEventListener('click', () => {
+  ac(); // unlock audio on user gesture
+  if (state === S.LEVELUP) { overlay.classList.add('hidden'); state = S.PLAY; }
+  else startGame();
+});
+el('muteBtn').addEventListener('click', e => {
+  muted = !muted; e.target.textContent = muted ? '🔇' : '🔊';
+});
+
+// ---------- Input ----------
+const keys = {};
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (k === 'arrowleft' || k === 'arrowright' || k === ' ') e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+function pointerX(clientX) {
+  const r = cv.getBoundingClientRect();
+  return Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+}
+let dragging = false;
+cv.addEventListener('pointerdown', e => { dragging = true; basket.targetX = pointerX(e.clientX); });
+addEventListener('pointermove', e => { if (dragging || e.pointerType === 'mouse') basket.targetX = pointerX(e.clientX); });
+addEventListener('pointerup', () => { dragging = false; });
+
+// ---------- Entities ----------
+function spawnLetter() {
+  // only one copy of the currently-needed letter on screen at a time,
+  // so a miss is always the player's fault, not bad luck
+  const needAlreadyFalling = letters.some(l => l.ch === target[nextIdx]);
+  const useful = Math.random() < .55 && nextIdx < target.length && !needAlreadyFalling;
+  let ch;
+  if (useful) {
+    ch = target[nextIdx];
+  } else {
+    const alphabet = 'abcdefghijklmnopqrstuvwxyz';
+    ch = alphabet[Math.floor(Math.random() * 26)];
+    if (ch === target[nextIdx]) ch = (ch === 'a') ? 'b' : 'a';
+  }
+  letters.push({
+    ch,
+    x: .08 + Math.random() * .84,
+    y: -.08,
+    vy: .13 + Math.random() * .04 + level * .012,
+    r: Math.min(W, H) * .04,
+    rot: (Math.random() - .5) * .6,
+    vr: (Math.random() - .5) * 2,
+    hue: Math.floor(Math.random() * 360),
+    wobble: Math.random() * 6.28
+  });
+}
+
+function burst(x, y, color, n) {
+  n = n || 14;
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 160;
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, life: .7, t: .7, color, size: 3 + Math.random() * 4 });
+  }
+}
+
+function update(dt) {
+  // basket keyboard control
+  const speed = .8;
+  let ax = 0;
+  if (keys['arrowleft'] || keys['a']) ax -= 1;
+  if (keys['arrowright'] || keys['d']) ax += 1;
+  if (ax) basket.targetX += ax * speed * dt;
+  basket.targetX = Math.min(.94, Math.max(.06, basket.targetX));
+  basket.x += (basket.targetX - basket.x) * Math.min(1, dt * 12);
+  basket.w = Math.min(.2, Math.max(.13, .16 - (level - 1) * .005));
+
+  // spawn
+  if (state === S.PLAY) {
+    spawnTimer += dt;
+    if (spawnTimer >= spawnInterval) { spawnTimer = 0; spawnLetter(); }
+  }
+
+  const basketY = .87;
+  const caughtY = (L) => L.y > basketY - .06 && L.y < basketY + .08;
+
+  for (let i = letters.length - 1; i >= 0; i--) {
+    const L = letters[i];
+    L.y += L.vy * dt;
+    L.wobble += dt * 3;
+    L.rot += L.vr * dt;
+
+    const caught = state === S.PLAY &&
+      caughtY(L) && Math.abs(L.x - basket.x) < basket.w / 2 + .03;
+
+    if (caught) {
+      letters.splice(i, 1);
+      if (L.ch === target[nextIdx]) {
+        nextIdx++;
+        combo++; streak++; bestStreak = Math.max(bestStreak, streak);
+        score += 10 + combo * 2;
+        flash = .25; flashColor = '#7CFC9B';
+        burst(L.x * W, basketY * H - 20, '#7CFC9B');
+        popup = { text: '+' + (10 + combo * 2), t: .8, x: L.x * W, y: basketY * H - 30 };
+        if (nextIdx >= target.length) {
+          nextLevel();
+        } else {
+          sfx.good(); setHud();
+        }
+      } else {
+        // wrong letter: breaks combo but costs no heart
+        combo = 0; streak = 0;
+        shake = .18; flash = .15; flashColor = '#ff5b5b';
+        burst(L.x * W, basketY * H - 20, '#ff5b5b', 8);
+        popup = { text: '✗ ' + L.ch.toUpperCase(), t: .7, x: L.x * W, y: basketY * H - 30 };
+        sfx.bad();
+      }
+      continue;
+    }
+
+    if (L.y > 1.12) {
+      letters.splice(i, 1);
+      if (state === S.PLAY && nextIdx < target.length && L.ch === target[nextIdx]) {
+        // missing a needed letter costs a heart
+        streak = 0; combo = 0;
+        lives--;
+        shake = .4; flash = .3; flashColor = '#ff5b5b';
+        sfx.drop();
+        popup = { text: 'Missed "' + L.ch.toUpperCase() + '" 💔', t: 1, x: Math.min(.9, Math.max(.1, L.x)) * W, y: H * .75 };
+        if (lives <= 0) { setHud(); gameOver(); } else setHud();
+      }
+    }
+  }
+
+  particles = particles.filter(p => {
+    p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt;
+    return p.t > 0;
+  });
+
+  if (popup) { popup.t -= dt; if (popup.t <= 0) popup = null; }
+  shake = Math.max(0, shake - dt * 2);
+  flash = Math.max(0, flash - dt * 1.5);
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // background
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#16213e'); g.addColorStop(.6, '#1a1a2e'); g.addColorStop(1, '#0f3460');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // twinkling background stars
+  for (let i = 0; i < 40; i++) {
+    const x = (i * 97) % W, y = (i * 53) % (H * .8);
+    const tw = .3 + .7 * Math.abs(Math.sin(elapsed * 1.5 + i));
+    ctx.globalAlpha = tw * .4;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x, y, 2, 2);
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.save();
+  if (shake > 0) ctx.translate((Math.random() - .5) * 10 * shake, (Math.random() - .5) * 10 * shake);
+
+  // basket
+  const bx = basket.x * W, by = .87 * H, bw = basket.w * W, bh = .075 * H;
+  ctx.shadowColor = 'rgba(255,217,61,.3)'; ctx.shadowBlur = 20;
+  ctx.fillStyle = '#c98850';
+  roundRect(bx - bw / 2, by, bw, bh, 10); ctx.fill();
+  ctx.shadowBlur = 0;
+  // weave lines
+  ctx.strokeStyle = 'rgba(90,50,10,.35)'; ctx.lineWidth = 2;
+  for (let i = 1; i <= 2; i++) {
+    ctx.beginPath();
+    ctx.moveTo(bx - bw / 2 + 6, by + bh * i / 3);
+    ctx.lineTo(bx + bw / 2 - 6, by + bh * i / 3);
+    ctx.stroke();
+  }
+  // rim
+  ctx.fillStyle = '#a56a2c';
+  roundRect(bx - bw / 2 - 6, by - 4, bw + 12, 10, 5); ctx.fill();
+  // hint below basket
+  if (state === S.PLAY && target && nextIdx < target.length) {
+    ctx.fillStyle = '#ffd93d';
+    ctx.font = 'bold 15px "Comic Sans MS", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('need: ' + target[nextIdx].toUpperCase(), bx, by + bh + 22);
+  }
+
+  // falling letters
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const L of letters) {
+    ctx.save();
+    ctx.translate(L.x * W, L.y * H);
+    ctx.rotate(L.rot);
+    const r = L.r;
+    const bg = ctx.createRadialGradient(-r * .3, -r * .3, r * .2, 0, 0, r);
+    bg.addColorStop(0, 'hsla(' + L.hue + ',90%,80%,.95)');
+    bg.addColorStop(1, 'hsla(' + L.hue + ',80%,55%,.85)');
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold ' + Math.round(r * 1.1) + 'px "Comic Sans MS", sans-serif';
+    ctx.fillText(L.ch.toUpperCase(), 0, 1);
+    ctx.restore();
+  }
+
+  // particles
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.t / p.life);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // popup text
+  if (popup) {
+    ctx.globalAlpha = Math.min(1, popup.t * 2);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 20px "Comic Sans MS", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(popup.text, popup.x, popup.y - (0.8 - popup.t) * 40);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // flash overlay
+  if (flash > 0) {
+    ctx.fillStyle = flashColor;
+    ctx.globalAlpha = flash * .35;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ---------- Loop ----------
+function loop(t) {
+  const dt = Math.min(.05, (t - tPrev) / 1000 || 0);
+  tPrev = t;
+  if (state === S.PLAY) elapsed += dt;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+setHud();
+
+// debug hook (also handy in console): lets you inspect state / drive the basket
+window.__game = {
+  get score(){ return score; }, get lives(){ return lives; },
+  get level(){ return level; }, get state(){ return state; },
+  get target(){ return target; }, get nextIdx(){ return nextIdx; },
+  get letters(){ return letters; },
+  setBasket(x){ basket.targetX = Math.min(.94, Math.max(.06, x)); }
+};
+})();
+</script>
+</body>
+</html>

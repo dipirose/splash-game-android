@@ -1,0 +1,11 @@
+{
+  "appId": "com.splashmatch.game",
+  "appName": "Splash Match",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "splash-match",
+  "version": "1.0.0",
+  "description": "Splash Match - ocean match-3 puzzle game (Capacitor Android wrapper)",
+  "private": true,
+  "scripts": {
+    "sync": "node scripts/sync-web.js && npx cap sync android",
+    "build:release": "node scripts/build-android.js release",
+    "build:debug": "node scripts/build-android.js debug",
+    "open:android": "npx cap open android",
+    "icons": "node scripts/make-icons.js"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.5.2"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.5.2",
+    "@capacitor/core": "^8.5.2"
+  }
+}

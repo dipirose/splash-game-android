@@ -1,0 +1,31 @@
+# dependencies
+node_modules/
+
+# generated web copies (npm run sync rebuilds them from splash-match.html)
+# kept out of git history only if you host from the repo root; committed for now.
+
+# Android build output and machine settings
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/build/
+android/app/src/main/assets/public/**/*.map
+android/app/debug.keystore
+*.apk
+*.aab
+
+# signing secrets - back these up yourself, never commit them
+android/keystore.properties
+android/*.keystore
+!android/app/debug.keystore
+
+# agent and editor noise
+.cloud-attachments/
+.freebuff/
+.DS_Store
+Thumbs.db
+*.log
+
+# working screenshots from review passes (not needed to build the game)
+mockups/
