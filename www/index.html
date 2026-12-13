@@ -3072,10 +3072,24 @@ function drawCoralKingdom() {
   }
 }
 
-// ---- other worlds: the castle grows as you spend stars in that world ----
+// ---- other worlds: the same crystal island, in that world's palette ----
 const WORLD_SCENES = {
-  ice: { sky: ['#123049', '#8fc4dd'], sun: '#e8f8ff', ground: '#eaf7ff', ground2: '#a8cddd', accent: '#5ec8ff', castle: '#d5ecf9', castleDark: '#7ba8bf' },
-  ember: { sky: ['#2a0d12', '#c9571f'], sun: '#ffb457', ground: '#40201a', ground2: '#7d3018', accent: '#ff8a3d', castle: '#5d2a21', castleDark: '#30160f' }
+  ice: {
+    sky: ['#1d3f6b', '#0a1730'], moon: '#eaf6ff', halo: 'rgba(180,226,255,.34)',
+    ridge: 'rgba(74,116,170,.45)', sea: ['#123152', '#050d1c'],
+    plate: ['#e6f4ff', '#8fb6dc', '#43688f'], core: '#152a42',
+    glow: 'rgba(150,215,255,.28)', spark: 'rgba(235,248,255,.75)',
+    pale: '#dff1ff', mid: '#a8cbe8', deep: '#4a6d95', accent: '#8fd8ff',
+    aurora: true, crack: null
+  },
+  ember: {
+    sky: ['#4a1220', '#1a0610'], moon: '#ffd0a0', halo: 'rgba(255,150,90,.30)',
+    ridge: 'rgba(120,44,44,.5)', sea: ['#3a0f16', '#12040a'],
+    plate: ['#ffb27a', '#c96a3c', '#5e2418'], core: '#2a0d0b',
+    glow: 'rgba(255,150,80,.28)', spark: 'rgba(255,196,140,.75)',
+    pale: '#ffcf9e', mid: '#c96a3c', deep: '#7d3a24', accent: '#ff8a3d',
+    aurora: false, crack: 'rgba(255,150,60,.75)'
+  }
 };
 function drawWorldScene(wi) {
   if (!kc) return;
@@ -3083,46 +3097,186 @@ function drawWorldScene(wi) {
   const kcv = el('kingdomCanvas');
   const w = kcv.getBoundingClientRect().width, h = kcv.getBoundingClientRect().height;
   if (!w || !h) return;
+  const T = theme();
   kc.clearRect(0, 0, w, h);
-  const sky = kc.createLinearGradient(0, 0, 0, h * .62);
+  const horizon = h * .56;
+
+  const sky = kc.createLinearGradient(0, 0, 0, horizon);
   sky.addColorStop(0, sc.sky[0]); sky.addColorStop(1, sc.sky[1]);
-  kc.fillStyle = sky; kc.fillRect(0, 0, w, h * .62);
-  kc.fillStyle = sc.sun;
-  kc.beginPath(); kc.arc(w * .8, h * .14, 26, 0, 7); kc.fill();
-  const gl = kc.createLinearGradient(0, h * .6, 0, h);
-  gl.addColorStop(0, sc.ground); gl.addColorStop(1, sc.ground2);
-  kc.fillStyle = gl;
+  kc.fillStyle = sky; kc.fillRect(0, 0, w, horizon);
+
+  // moon with a halo
+  const mx = w * .78, my = h * .21, mr = Math.max(15, w * .05);
+  const halo = kc.createRadialGradient(mx, my, mr * .4, mx, my, mr * 4);
+  halo.addColorStop(0, sc.halo); halo.addColorStop(1, 'rgba(0,0,0,0)');
+  kc.fillStyle = halo; kc.beginPath(); kc.arc(mx, my, mr * 4, 0, 7); kc.fill();
+  kc.fillStyle = sc.moon; kc.beginPath(); kc.arc(mx, my, mr, 0, 7); kc.fill();
+
+  // aurora veil over the frost world
+  if (sc.aurora) {
+    for (let i = 0; i < 2; i++) {
+      const ax = w * (.3 + i * .38), ay = horizon - h * .02;
+      const ag = kc.createLinearGradient(0, ay - h * .22, 0, ay);
+      ag.addColorStop(0, 'rgba(140,240,230,0)');
+      ag.addColorStop(.6, 'rgba(140,240,230,.12)');
+      ag.addColorStop(1, 'rgba(140,240,230,0)');
+      kc.fillStyle = ag;
+      kc.beginPath();
+      kc.moveTo(ax - w * .34, ay);
+      kc.quadraticCurveTo(ax, ay - h * .16, ax + w * .34, ay);
+      kc.lineTo(ax + w * .34, ay + h * .02);
+      kc.lineTo(ax - w * .34, ay + h * .02);
+      kc.closePath(); kc.fill();
+    }
+  }
+  // snow or ember motes
+  kc.fillStyle = sc.spark;
+  for (let i = 0; i < 22; i++) {
+    const sx = ((i * 71) % 100) / 100 * w;
+    const sy = ((i * 43) % 100) / 100 * horizon * .8 + h * .03;
+    kc.beginPath(); kc.arc(sx, sy, i % 4 === 0 ? 1.7 : 1, 0, 7); kc.fill();
+  }
+
+  // far ridge
+  kc.fillStyle = sc.ridge;
+  kc.beginPath(); kc.moveTo(0, horizon);
+  for (let i = 0; i <= 8; i++) kc.lineTo(i / 8 * w, i % 2 ? horizon - (16 + (i * 37) % 46) : horizon - 6);
+  kc.lineTo(w, horizon); kc.closePath(); kc.fill();
+
+  // mirror lake
+  const sea = kc.createLinearGradient(0, horizon, 0, h);
+  sea.addColorStop(0, sc.sea[0]); sea.addColorStop(1, sc.sea[1]);
+  kc.fillStyle = sea; kc.fillRect(0, horizon, w, h - horizon);
+  kc.strokeStyle = sc.spark; kc.globalAlpha = .18; kc.lineWidth = 1.2;
+  for (let i = 0; i < 6; i++) {
+    const y = horizon + 12 + i * (h - horizon) / 7;
+    const len = w * (.16 + (i % 3) * .09), off = (i * 31) % 40;
+    kc.beginPath(); kc.moveTo(w * .16 - len / 2 + off, y); kc.lineTo(w * .16 + len / 2 + off, y); kc.stroke();
+  }
+  kc.globalAlpha = 1;
+
+  // floating crystal island, the same shape as the coral one
+  const iy = h * .655, ix0 = w * .06, ix1 = w * .94;
+  const rimY = (t) => iy + Math.sin(t * Math.PI) * h * .05;
+  kc.fillStyle = sc.core;
   kc.beginPath();
-  kc.moveTo(0, h * .68); kc.quadraticCurveTo(w * .5, h * .58, w, h * .7);
-  kc.lineTo(w, h); kc.lineTo(0, h); kc.fill();
-  // castle grows with every task built in this world
+  kc.moveTo(ix0, iy);
+  kc.quadraticCurveTo(w * .5, iy - h * .07, ix1, iy);
+  kc.lineTo(w * .9, h * .76); kc.lineTo(w * .78, h * .83); kc.lineTo(w * .66, h * .76);
+  kc.lineTo(w * .5, h * .9); kc.lineTo(w * .34, h * .76); kc.lineTo(w * .2, h * .82);
+  kc.lineTo(w * .1, h * .75);
+  kc.closePath(); kc.fill();
+  const plate = kc.createLinearGradient(0, iy - h * .05, 0, iy + h * .05);
+  plate.addColorStop(0, sc.plate[1]); plate.addColorStop(.55, sc.plate[2]); plate.addColorStop(1, sc.core);
+  kc.fillStyle = plate;
+  kc.beginPath();
+  kc.moveTo(ix0, iy);
+  kc.quadraticCurveTo(w * .5, iy - h * .07, ix1, iy);
+  kc.quadraticCurveTo(w * .5, iy + h * .10, ix0, iy);
+  kc.fill();
+  // cut facets
+  for (let i = 0; i < 8; i++) {
+    const t0 = i / 8, t1 = (i + 1) / 8;
+    kc.fillStyle = i % 2 ? 'rgba(0,0,0,.18)' : 'rgba(255,255,255,.10)';
+    kc.beginPath();
+    kc.moveTo(w * .5, iy - h * .005);
+    kc.lineTo(ix0 + (ix1 - ix0) * t0, rimY(t0));
+    kc.lineTo(ix0 + (ix1 - ix0) * t1, rimY(t1));
+    kc.closePath(); kc.fill();
+  }
+  kc.strokeStyle = sc.pale; kc.globalAlpha = .5; kc.lineWidth = 2;
+  kc.beginPath(); kc.moveTo(ix0, iy + 1); kc.quadraticCurveTo(w * .5, iy + h * .10, ix1, iy + 1); kc.stroke();
+  kc.globalAlpha = 1;
+  kc.strokeStyle = T.frame; kc.lineWidth = 1.4;
+  kc.beginPath(); kc.moveTo(ix0, iy); kc.quadraticCurveTo(w * .5, iy - h * .07, ix1, iy); kc.stroke();
+
+  // ember cracks and underglow in the rock below the plate
+  if (sc.crack) {
+    const ug = kc.createRadialGradient(w * .5, h * .84, 4, w * .5, h * .84, w * .4);
+    ug.addColorStop(0, 'rgba(255,130,60,.18)'); ug.addColorStop(1, 'rgba(255,130,60,0)');
+    kc.fillStyle = ug; kc.fillRect(0, h * .72, w, h * .28);
+    kc.lineJoin = 'round';
+    kc.strokeStyle = 'rgba(255,120,50,.16)'; kc.lineWidth = 5;
+    kc.beginPath();
+    kc.moveTo(w * .28, h * .775); kc.lineTo(w * .335, h * .815); kc.lineTo(w * .3, h * .855);
+    kc.moveTo(w * .66, h * .765); kc.lineTo(w * .7, h * .805);
+    kc.stroke();
+    kc.strokeStyle = sc.crack; kc.lineWidth = 1.4;
+    kc.beginPath();
+    kc.moveTo(w * .28, h * .775); kc.lineTo(w * .335, h * .815); kc.lineTo(w * .3, h * .855);
+    kc.moveTo(w * .66, h * .765); kc.lineTo(w * .7, h * .805);
+    kc.stroke();
+  }
+
+  // crown of spires
+  const spire = (px, ph, sw) => {
+    const gl = kc.createRadialGradient(px, iy - ph * .3, 2, px, iy - ph * .3, ph);
+    gl.addColorStop(0, sc.glow); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    kc.fillStyle = gl; kc.beginPath(); kc.arc(px, iy - ph * .3, ph, 0, 7); kc.fill();
+    const g = kc.createLinearGradient(px - sw, iy - ph, px + sw, iy);
+    g.addColorStop(0, sc.pale); g.addColorStop(1, sc.deep);
+    kc.fillStyle = g;
+    kc.beginPath();
+    kc.moveTo(px - sw, iy + 2); kc.lineTo(px - sw * .22, iy - ph); kc.lineTo(px + sw, iy + 2);
+    kc.closePath(); kc.fill();
+    kc.fillStyle = 'rgba(255,255,255,.22)';
+    kc.beginPath();
+    kc.moveTo(px - sw * .22, iy - ph); kc.lineTo(px + sw, iy + 2); kc.lineTo(px + sw * .55, iy + 2);
+    kc.closePath(); kc.fill();
+  };
+  spire(w * .15, h * .10, 14); spire(w * .26, h * .17, 18); spire(w * .4, h * .09, 13);
+  spire(w * .63, h * .13, 16); spire(w * .73, h * .07, 11); spire(w * .87, h * .11, 14);
+
+  // the keep grows with every task built in this world
   const total = wd.castles.reduce((s, c) => s + c.tasks.length, 0);
   const from = wi === 0 ? 0 : worldEndIndex(wi - 1) + 1;
   const built = Math.max(0, Math.min(total, kingdomDoneIndex() - from));
-  const cx = w * .5, base = h * .72;
-  const bodyH = 34 + built * 12, bodyW = 86 + built * 9;
-  kc.fillStyle = sc.castle;
+  const cx = w * .5, base = iy + h * .045;
+  const bodyH = Math.min(74, 26 + built * 9), bodyW = Math.min(112, 66 + built * 8);
+  const body = kc.createLinearGradient(cx - bodyW / 2, 0, cx + bodyW / 2, 0);
+  body.addColorStop(0, sc.pale); body.addColorStop(.5, sc.mid); body.addColorStop(1, sc.deep);
+  kc.fillStyle = body;
   kc.fillRect(cx - bodyW / 2, base - bodyH, bodyW, bodyH);
-  for (let i = 0; i < 5; i++) kc.fillRect(cx - bodyW / 2 + i * (bodyW / 5), base - bodyH - 12, bodyW / 10, 12);
-  const towers = Math.min(3, Math.ceil(built / 3));
+  for (let i = 0; i < 5; i++) {
+    const bx = cx - bodyW / 2 + i * (bodyW / 5);
+    kc.fillStyle = i % 2 ? sc.mid : sc.pale;
+    kc.beginPath();
+    kc.moveTo(bx, base - bodyH); kc.lineTo(bx + bodyW / 10, base - bodyH - 10); kc.lineTo(bx + bodyW / 5, base - bodyH);
+    kc.closePath(); kc.fill();
+  }
+  kc.strokeStyle = T.frame; kc.lineWidth = 1.2;
+  kc.strokeRect(cx - bodyW / 2, base - bodyH, bodyW, bodyH);
+  if (built > 0) {
+    kc.fillStyle = 'rgba(255,240,198,.85)';
+    kc.fillRect(cx - 16, base - bodyH + 12, 8, 12);
+    kc.fillRect(cx + 8, base - bodyH + 12, 8, 12);
+  }
+  const towers = built >= 6 ? 2 : built >= 3 ? 1 : 0;
   for (let i = 0; i < towers; i++) {
-    const tx = cx - bodyW / 2 - 12 + i * (bodyW + 24);
-    const th = bodyH + 24;
-    kc.fillStyle = sc.castleDark;
-    kc.fillRect(tx - 13, base - th, 26, th);
-    kc.fillStyle = sc.castle;
-    kc.beginPath(); kc.moveTo(tx - 17, base - th); kc.lineTo(tx, base - th - 26); kc.lineTo(tx + 17, base - th); kc.fill();
+    const tx = i === 0 ? cx - bodyW / 2 - 14 : cx + bodyW / 2 + 14;
+    const th = bodyH + 22;
+    kc.fillStyle = sc.mid;
+    kc.fillRect(tx - 12, base - th, 24, th);
+    kc.fillStyle = sc.pale;
+    kc.beginPath(); kc.moveTo(tx - 16, base - th); kc.lineTo(tx, base - th - 24); kc.lineTo(tx + 16, base - th); kc.closePath(); kc.fill();
+    kc.strokeStyle = T.frame; kc.lineWidth = 1;
+    kc.beginPath(); kc.moveTo(tx - 12, base); kc.lineTo(tx - 12, base - th); kc.moveTo(tx + 12, base); kc.lineTo(tx + 12, base - th); kc.stroke();
   }
   if (built > 0) {
-    kc.strokeStyle = sc.castleDark; kc.lineWidth = 2;
-    kc.beginPath(); kc.moveTo(cx, base - bodyH - 12); kc.lineTo(cx, base - bodyH - 46); kc.stroke();
+    kc.strokeStyle = sc.deep; kc.lineWidth = 2;
+    kc.beginPath(); kc.moveTo(cx, base - bodyH - 10); kc.lineTo(cx, base - bodyH - 44); kc.stroke();
     kc.fillStyle = sc.accent;
-    kc.beginPath(); kc.moveTo(cx, base - bodyH - 46); kc.lineTo(cx + 26, base - bodyH - 39); kc.lineTo(cx, base - bodyH - 31); kc.fill();
+    kc.beginPath(); kc.moveTo(cx, base - bodyH - 44); kc.lineTo(cx + 24, base - bodyH - 37); kc.lineTo(cx, base - bodyH - 29); kc.fill();
   }
-  kc.fillStyle = '#fff'; kc.textAlign = 'center';
+
+  // mist and title
+  const mist = kc.createLinearGradient(0, h * .86, 0, h);
+  mist.addColorStop(0, 'rgba(120,120,170,0)'); mist.addColorStop(1, 'rgba(120,120,170,.22)');
+  kc.fillStyle = mist; kc.fillRect(0, h * .86, w, h * .14);
+  kc.fillStyle = T.gold2; kc.textAlign = 'center';
   kc.font = 'bold 16px "Trebuchet MS", sans-serif';
-  kc.fillText(wd.emoji + ' ' + wd.name + ' — ' + built + '/' + total + ' built', w * .5, h * .1);
-  if (built >= total) kc.fillText('👑 Fully restored!', w * .5, h * .17);
+  kc.fillText(wd.emoji + ' ' + wd.name + ' — ' + built + '/' + total + ' built', w * .5, h * .075);
+  if (built >= total) kc.fillText('👑 Fully restored!', w * .5, h * .135);
 }
 function drawKingdom() {
   if (!kc) return;
