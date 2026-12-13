@@ -69,7 +69,10 @@ cd android
 - **App name:** Splash Match (`android/app/src/main/res/values/strings.xml`)
 - **Package id:** `com.splashmatch.game` (set in `capacitor.config.json`)
 - **Icons:** `npm run icons` regenerates all densities from pure code —
-  edit `scripts/make-icons.js` to restyle; nothing else to touch
+  velvet disc, gold hairline and the amethyst crystal cluster, matching the
+  game's default *Velvet Crown* look. Edit `scripts/make-icons.js` to restyle.
+- **Feature graphic:** `node scripts/make-feature-graphic.js` draws the
+  1024×500 banner in the same velvet and crystal style
 - **Splash screens:** generated into `drawable-port-*/splash.png` by the same script
 - **Orientation:** portrait-locked in `AndroidManifest.xml`
 
@@ -103,8 +106,8 @@ cd android
    - Feature graphic 1024×500: `store-assets/feature-graphic-1024x500.png` ✓
      (regenerate anytime with `node scripts/make-feature-graphic.js`;
      `store-assets/feature-graphic-preview.html` shows it full-size in a browser)
-   - 2–8 phone screenshots (play the game in an emulator at 1080×1920 and capture:
-     board mid-cascade, kingdom screen, daily calendar, level map)
+   - 2–8 phone screenshots: `store-assets/screenshots/` ✓ (1080×1920, captured
+     from the game: board, level map, kingdom, quests)
 8. **Content rating questionnaire** (match-3, no user content → Everyone)
 9. **Data safety form:** this build collects *no* data (all storage is on-device).
    Answer accordingly — "No data collected/shared".
@@ -123,17 +126,20 @@ cd android
 
 ## Store listing draft
 
-**Title:** Splash Match: Ocean Puzzle
-**Short description:** Match sea creatures, blast combos, and rebuild your island kingdom!
+**Title:** Splash Match: Crystal Kingdom
+**Short description:** Match crystal jewels and rebuild five royal kingdoms.
 **Full description:**
-Dive into Splash Match! Swap adorable sea creatures, create powerful wave,
-puffer and pearl specials, and combine them for screen-clearing combos.
-- 🏝️ Renovate your island kingdom, task by task
-- 🗓️ Daily bonuses, piggy bank & star chests
-- 🧊 8 blocker types: ice, boxes, chains, statues, grass & more
-- 🔨 Boosters, rescues and endless levels
+Splash Match is a calm, rich match-3 set in a fairy-tale kingdom. Swap glossy
+crystal jewels — a pearl moon, a rose, a butterfly, a leaf, a crystal cluster,
+a star, a gold key, a lantern and a dewdrop — and watch the light move.
+- 👑 Rebuild five royal kingdoms, one castle task at a time
+- 🗓️ Daily gifts, piggy bank, star chests and a reward pass
+- 🧱 Blockers that change the board: ice cages, crates, chains, statues,
+  stone, grass, wire and balloons
+- ⚡ Specials: wave, bomb charm and pearl, plus combos that clear the board
+- 🔨 Boosters and extra-move rescues when a level is close
 
-No wifi needed to play. How deep can you dive?
+Plays offline. One calm puzzle at a time.
 
 ---
 

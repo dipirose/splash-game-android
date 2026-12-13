@@ -75,6 +75,9 @@ const GLYPHS = {
   V: ['10001', '10001', '10001', '10001', '10001', '01010', '00100'],
   E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
   N: ['10001', '11001', '10101', '10011', '10001', '10001', '10001'],
+  Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
+  O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+  W: ['10001', '10001', '10001', '10101', '10101', '11011', '10001'],
   '!': ['00100', '00100', '00100', '00100', '00100', '00000', '00100'],
   ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000']
 };
@@ -91,101 +94,77 @@ function drawText(str, tx, ty, scale, col) {
     pen += 6 * scale;
   }
 }
-function drawFish(cx, cy, RX, RY, flip) {
-  const s = flip ? -1 : 1;
-  for (let y = -RY; y <= RY; y++) for (let x = -RX; x <= RX; x++) {
-    if ((x * x) / (RX * RX) + (y * y) / (RY * RY) <= 1) put(cx + s * x, cy + y, 255, 140, 66, 255);
-  }
-  for (let y = -RY * .7; y <= RY * .7; y++) for (let x = 0; x <= RX * .5; x++) {
-    if (x / (RX * .5) > Math.abs(y) / (RY * .7)) continue;
-    put(cx - s * (RX + 8) - s * -x, cy + y, 255, 140, 66, 255);
-  }
-  fillCircle(cx + s * RX * .42, cy - RY * .2, RY * .24, [255, 255, 255]);
-  fillCircle(cx + s * RX * .47, cy - RY * .2, RY * .12, [34, 34, 34]);
-  for (let y = -RY; y <= RY; y++) for (let x = -RX; x <= RX; x++) {
-    const xx = x + RX * .15;
-    if ((xx * xx) / ((RX * .8) ** 2) + (y * y) / (RY * RY) <= 1 && Math.abs(xx) < RX * .1)
-      put(cx + s * x, cy + y, 255, 190, 120, 255);
-  }
+function mix(a, b, k) {
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 }
-function drawCrab(cx, cy, R) {
-  fillCircle(cx, cy, R, [239, 71, 111]);
-  fillCircle(cx - R * .8, cy - R * .55, R * .34, [239, 71, 111]);
-  fillCircle(cx + R * .8, cy - R * .55, R * .34, [239, 71, 111]);
-  fillCircle(cx - R * .3, cy - R * .2, R * .14, [255, 255, 255]);
-  fillCircle(cx + R * .3, cy - R * .2, R * .14, [255, 255, 255]);
-  fillCircle(cx - R * .28, cy - R * .2, R * .06, [34, 34, 34]);
-  fillCircle(cx + R * .32, cy - R * .2, R * .06, [34, 34, 34]);
-  for (let i = -2; i <= 2; i++) {
-    for (let t = 0; t < R * .8; t++) {
-      put(cx + i * R * .35 + Math.sin(t * .12) * 4, cy + R * .6 + t * .5, 239, 71, 111, 255);
+const VELVET = [58, 20, 102], VELVET_DEEP = [21, 7, 48], GOLD = [232, 194, 106], GOLD_LIGHT = [255, 240, 198];
+const AMETHYST = [[246, 236, 255], [166, 107, 232], [74, 31, 143]];
+// a pointed crystal shard, lit from the left, built row by row
+function shard(cx, tipY, baseY, halfW) {
+  const shoulder = tipY + halfW * 1.7;
+  for (let y = Math.floor(tipY); y <= baseY; y++) {
+    const half = y < shoulder ? halfW * (y - tipY) / (halfW * 1.7) : halfW;
+    const t = (y - tipY) / (baseY - tipY);
+    const col = t < .45 ? mix(AMETHYST[0], AMETHYST[1], t / .45) : mix(AMETHYST[1], AMETHYST[2], (t - .45) / .55);
+    for (let x = Math.floor(cx - half); x <= cx + half; x++) {
+      let cc = col;
+      const edge = (x - (cx - half)) / Math.max(half * 2, 1);
+      if (edge < .16) cc = mix(col, [255, 255, 255], .45);
+      else if (edge > .86) cc = mix(col, [30, 8, 60], .28);
+      put(x, y, cc[0], cc[1], cc[2], 255);
     }
   }
+  for (let y = Math.floor(tipY); y <= baseY; y++) {
+    const half = y < shoulder ? halfW * (y - tipY) / (halfW * 1.7) : halfW;
+    put(cx - half + 1, y, 255, 255, 255, 110);
+  }
 }
-function drawStar(cx, cy, R, col) {
-  for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
-    const d = Math.hypot(x, y);
-    if (d > R) continue;
-    const a = Math.atan2(y, x);
-    const spikes = Math.abs(Math.cos(2.5 * (a + Math.PI / 2)));
-    if (d < R * (.45 + .55 * spikes)) put(cx + x, cy + y, col[0], col[1], col[2], 255);
+function sparkle(cx, cy, r, a) {
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+    const d = Math.hypot(x, y) / r;
+    const star = Math.pow(Math.abs(x) / r, .55) + Math.pow(Math.abs(y) / r, .55);
+    if (d <= 1 && star <= 1) put(cx + x, cy + y, 255, 255, 255, a * (1 - d * .5));
   }
 }
 
 // ---------- compose the scene ----------
-// ocean gradient
+// velvet backdrop, lighter at the top left like the game board
 for (let y = 0; y < FH; y++) {
-  const t = y / FH;
-  let r, g, b;
-  if (t < .5) { const k = t / .5; r = 14 + (6 - 14) * k; g = 93 + (55 - 93) * k; b = 127 + (92 - 127) * k; }
-  else { const k = (t - .5) / .5; r = 6 + (3 - 6) * k; g = 55 + (37 - 55) * k; b = 92 + (63 - 92) * k; }
-  for (let x = 0; x < FW; x++) put(x, y, r, g, b, 255);
+  const k = y / FH;
+  const col = mix(VELVET, VELVET_DEEP, k * .9);
+  for (let x = 0; x < FW; x++) put(x, y, col[0], col[1], col[2], 255);
 }
-// light rays
-for (let i = 0; i < 4; i++) {
-  const bx = 140 + i * 250;
-  for (let t = 0; t < 1; t += .002) {
-    const x = bx + t * 70, y = t * FH;
-    for (let w = -14; w <= 14; w++) put(x + w * (1 + t), y, 207, 239, 255, 26);
-  }
+// warm glow behind the crystals
+for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
+  const d = Math.hypot(x - 290, y - 250);
+  if (d > 320) continue;
+  const a = 46 * (1 - d / 320);
+  if (a > 1) put(x, y, 166, 107, 232, a);
 }
-// bubbles
-for (const [bx, by, br] of [[110, 120, 12], [210, 70, 8], [830, 90, 14], [920, 180, 9], [700, 60, 7], [520, 430, 10], [90, 380, 9]]) {
-  for (let y = -br; y <= br; y++) for (let x = -br; x <= br; x++) {
-    const d = Math.hypot(x, y);
-    if (d <= br && d > br * .55) put(bx + x, by + y, 255, 255, 255, 95);
-  }
+// gold hairline frame, like the board surround
+for (let y = 26; y < FH - 26; y++) for (let x = 26; x < FW - 26; x++) {
+  const nearL = x < 30, nearR = x > FW - 31, nearT = y < 30, nearB = y > FH - 31;
+  if (nearL || nearR || nearT || nearB) put(x, y, GOLD[0], GOLD[1], GOLD[2], 120);
 }
-// seaweed floor
-for (let i = 0; i < 14; i++) {
-  const bx = 40 + i * 76;
-  for (let t = 0; t < 1; t += .01) {
-    const sway = Math.sin(t * 5 + i) * 16;
-    for (let w = -5; w <= 5; w++) put(bx + sway + w, FH - t * 90, 29, 122, 95, 150);
-  }
+// crystal cluster on the left
+shard(150, 236, 424, 34);
+shard(330, 218, 424, 34);
+shard(240, 128, 424, 62);
+sparkle(120, 150, 16, 210);
+sparkle(390, 130, 12, 190);
+sparkle(150, 330, 9, 160);
+sparkle(360, 350, 8, 150);
+// title: SPLASH MATCH (5x7 font, scale 9); shadow first, then fill
+drawText('SPLASH', 548, 170, 9, [3, 10, 30, 120]);
+drawText('MATCH', 548, 250, 9, [3, 10, 30, 120]);
+drawText('SPLASH', 544, 164, 9, [255, 255, 255]);
+drawText('MATCH', 544, 244, 9, GOLD_LIGHT);
+drawText('PLAY NOW', 548, 372, 5, [226, 200, 255]);
+// gold rule under the title, then a small caption strip
+for (let x = 548; x < 940; x++) {
+  const a = 200 * (1 - Math.abs(x - 744) / 200);
+  for (let y = 340; y < 344; y++) put(x, y, GOLD[0], GOLD[1], GOLD[2], a);
 }
-// wave crest strip at the bottom
-for (let x = 0; x < FW; x++) {
-  const crestY = 462 + Math.sin(x / 26) * 7;
-  for (let y = crestY; y < FH; y++) put(x, y, 190, 240, 255, 70);
-}
-// cast: big fish (mascot), crab buddy, star power-up, tiny school
-drawFish(200, 250, 120, 84, false);
-drawFish(490, 130, 46, 32, true);
-drawCrab(850, 330, 62);
-drawStar(690, 320, 52, [255, 209, 102]);
-drawStar(770, 240, 30, [255, 209, 102]);
-for (const [sx, sy, ss] of [[380, 400, .5], [420, 385, .4], [455, 402, .45], [492, 388, .38]]) {
-  for (let y = -14 * ss; y <= 14 * ss; y++) for (let x = -20 * ss; x <= 20 * ss; x++) {
-    if ((x * x) / ((20 * ss) ** 2) + (y * y) / ((14 * ss) ** 2) <= 1) put(sx + x, sy + y, 255, 255, 255, 120);
-  }
-}
-// title: SPLASH MATCH (5x7 font, scale 9 → glyphs ~63px tall); shadow first, then fill
-drawText('SPLASH', 564, 96, 9, [3, 30, 50, 110]);
-drawText('MATCH', 564, 176, 9, [3, 30, 50, 110]);
-drawText('SPLASH', 560, 90, 9, [255, 255, 255]);
-drawText('MATCH', 560, 170, 9, [75, 225, 236]);
-drawText('DIVE IN!', 566, 252, 5, [255, 217, 61]);
 
 // safe-zone guides note: keep title inside the middle 60% per Play guidance
 const out = path.join(__dirname, '..', 'store-assets', 'feature-graphic-1024x500.png');
