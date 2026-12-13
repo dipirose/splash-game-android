@@ -106,8 +106,9 @@ cd android
    - Feature graphic 1024×500: `store-assets/feature-graphic-1024x500.png` ✓
      (regenerate anytime with `node scripts/make-feature-graphic.js`;
      `store-assets/feature-graphic-preview.html` shows it full-size in a browser)
-   - 2–8 phone screenshots: `store-assets/screenshots/` ✓ (1080×1920, captured
-     from the game: board, level map, kingdom, quests)
+   - 2–8 phone screenshots: `store-assets/screenshots/` ✓ (540×900, captured
+     from the game on a fresh save: `01-board.png` gameplay, `02-menu.png`
+     title, `03-map.png` level map, `04-kingdom.png` kingdom)
 8. **Content rating questionnaire** (match-3, no user content → Everyone)
 9. **Data safety form:** this build collects *no* data (all storage is on-device).
    Answer accordingly — "No data collected/shared".

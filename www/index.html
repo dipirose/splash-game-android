@@ -1561,6 +1561,9 @@ function loadSave() {
       if (!Number.isFinite(n) || n <= 0) delete stars[k];
       else stars[k] = Math.min(3, n);
     }
+    // a save can never owe stars: if spent > earned (old build, reset, slashed star keys),
+    // lower the spend so the two numbers match again. done once, then saved.
+    if (spentStars > totalStars()) spentStars = totalStars();
     if (!bank || typeof bank !== 'object') bank = { hammer: 0, shuffle: 0, net: 0 };
     for (const k of ['hammer', 'shuffle', 'net']) bank[k] = Math.max(0, Math.round(Number(bank[k]) || 0));
     if (!quests || typeof quests !== 'object') quests = { day: '', progress: {}, claimed: [] };
@@ -2317,9 +2320,9 @@ el('muteBtn').addEventListener('click', () => {
 el('mapBtn').addEventListener('click', openMap);
 el('mapBackBtn').addEventListener('click', closeMap);
 el('resetBtn').addEventListener('click', () => {
-  if (!confirm('Reset all progress? Stars and unlocked levels will be wiped.')) return;
+  if (!confirm('Reset all progress? Stars, kingdom builds and unlocked levels will be wiped.')) return;
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
-  stars = {}; unlocked = 1; saveGame();
+  stars = {}; unlocked = 1; spentStars = 0; losses = {}; starChests = {}; saveGame();
   buildMap(); refreshMenu();
 });
 
@@ -4886,7 +4889,6 @@ window.__game = {
   testFireflies(n) { spawnFireflies(W / 2, H * .5, n || 20); },
   grantUnlimited(mins) { unlimitedUntil = Date.now() + mins * 60000; saveGame(); el('livesPill').textContent = livesLabel(); },
   get piggy() { return piggy; },
-  get FISH() { return FISH.length; },
   get chapters() { return TOTAL_LEVELS / CHAPTER_SIZE; },
   chapterFor, TOTAL_LEVELS, CHAPTER_SIZE,
   openRewards, offerContinue,
