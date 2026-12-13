@@ -4313,6 +4313,9 @@ function hexA(hex, a) {
 // fairy-dust: twinkling star sprites that drift upward (spawned by big matches/combos)
 // the Crystal Fairy: a crystal-world spirit with faceted wings that blinks like a firefly
 function summonFairyGodmother(fromX, fromY, duration) {
+  if (!Number.isFinite(fromX)) fromX = -60;   // a bad number must never stop the draw loop
+  if (!Number.isFinite(fromY)) fromY = H * .3;
+  if (!Number.isFinite(duration) || duration <= 0) duration = 2.6;
   fairyGodmother = {
     t: duration || 2.6, t0: duration || 2.6, age: 0,
     fromX, fromY,
@@ -4956,7 +4959,7 @@ function drawFX() {
   }
   fctx.globalAlpha = 1;
   // the Crystal Fairy: gem head, faceted wings, a wand, and a firefly blink
-  if (fairyGodmother) {
+  if (fairyGodmother && Number.isFinite(fairyGodmother.x) && Number.isFinite(fairyGodmother.y) && Number.isFinite(fairyGodmother.age)) {
     const fg = fairyGodmother;
     const k = fg.t / fg.t0;
     const fade = Math.min(1, Math.min(fg.age * 3, k * 2.5)); // fade in & out
