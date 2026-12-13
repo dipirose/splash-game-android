@@ -45,19 +45,29 @@ public class PlayBillingPlugin extends Plugin {
                     if (pendingPurchase == null) return;
                     PluginCall call = pendingPurchase;
                     pendingPurchase = null;
-                    if (result.getResponseCode() == BillingClient.BillingResponseCode.OK
-                        && purchases != null && !purchases.isEmpty()) {
+                    JSObject ret = new JSObject();
+                    if (purchases != null && !purchases.isEmpty()) {
                         Purchase p = purchases.get(0);
-                        JSObject ret = new JSObject();
                         ret.put("productId", p.getProducts().isEmpty() ? "" : p.getProducts().get(0));
                         ret.put("purchaseToken", p.getPurchaseToken());
                         ret.put("orderId", p.getOrderId());
-                        call.resolve(ret);
+                        if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED
+                            && result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+                            ret.put("state", "purchased");
+                        } else if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) {
+                            // the money is not taken yet (slow card, cash, bank): pay nothing now
+                            ret.put("state", "pending");
+                        } else {
+                            ret.put("state", "unknown");
+                            ret.put("error", "purchase not completed (" + result.getResponseCode() + ")");
+                        }
                     } else {
-                        JSObject ret = new JSObject();
-                        ret.put("error", "purchase not completed (" + result.getResponseCode() + ")");
-                        call.resolve(ret);
+                        ret.put("state", "unknown");
+                        ret.put("error", result.getResponseCode() == BillingClient.BillingResponseCode.USER_CANCELED
+                            ? "cancelled"
+                            : "purchase not completed (" + result.getResponseCode() + ")");
                     }
+                    call.resolve(ret);
                 }
             })
             .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
@@ -105,6 +115,12 @@ public class PlayBillingPlugin extends Plugin {
             BillingFlowParams flow = BillingFlowParams.newBuilder()
                 .setProductDetailsParamsList(list)
                 .build();
+            if (pendingPurchase != null) {         // one purchase at a time, or the answer goes to the wrong call
+                JSObject busy = new JSObject();
+                busy.put("error", "another purchase is still open");
+                call.resolve(busy);
+                return;
+            }
             pendingPurchase = call;
             BillingResult launch = c.launchBillingFlow(getActivity(), flow);
             if (launch.getResponseCode() != BillingClient.BillingResponseCode.OK) {
@@ -141,9 +157,11 @@ public class PlayBillingPlugin extends Plugin {
             JSArray out = new JSArray();
             if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
                 for (Purchase p : purchases) {
+                    if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;  // never pay a pending one
                     JSObject o = new JSObject();
                     o.put("productId", p.getProducts().isEmpty() ? "" : p.getProducts().get(0));
                     o.put("purchaseToken", p.getPurchaseToken());
+                    o.put("state", "purchased");
                     out.put(o);
                 }
             }

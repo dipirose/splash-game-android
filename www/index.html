@@ -1439,6 +1439,8 @@ function creatureIcon(t) {
 
 // ================= Progress (localStorage) =================
 const SAVE_KEY = 'splashMatchSave1';
+// purchase tokens already turned into coins, so the same payment can never pay twice
+let paidTokens = [];
 const SAVE_VERSION = 6;
 // ================= Reward table =================
 // Every reward amount in the game lives here: change a number, not a hunt.
@@ -1550,6 +1552,7 @@ function loadSave() {
     if (Array.isArray(d.tipsSeen)) tipsSeen = d.tipsSeen;
     if (typeof d.gems === 'number') gems = d.gems;
     if (d.weekly) weekly = { key: d.weekly.key || '', progress: d.weekly.progress || {}, claimed: d.weekly.claimed || [] };
+    if (Array.isArray(d.paidTokens)) paidTokens = d.paidTokens.filter(t => typeof t === 'string').slice(-200);
     if (d.muted) muted = true;
     paintMute();
     // ---- sanitising: a hand-edited or half-written save must not leak NaN/infinity into the UI ----
@@ -1576,7 +1579,7 @@ function loadSave() {
   } catch (e) {}
 }
 function saveGame() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, unlocked, stars, muted, bank, coins, lives, lastHeartTs, spentStars, piggy, starChests, cal, settings, tut, quests, pass, dailyCh, event, unlimitedUntil, stats, selectedWorld, spin, losses, gems, weekly, tipsSeen })); } catch (e) {}
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, unlocked, stars, muted, bank, coins, lives, lastHeartTs, spentStars, piggy, starChests, cal, settings, tut, quests, pass, dailyCh, event, unlimitedUntil, stats, selectedWorld, spin, losses, gems, weekly, tipsSeen, paidTokens })); } catch (e) {}
 }
 function totalStars() { let n = 0; for (const k in stars) n += stars[k]; return n; }
 function usableStars() { return Math.max(0, totalStars() - spentStars); }
@@ -2176,10 +2179,7 @@ function offerContinue() {
   btn.style.display = 'inline-block';
   const cost = REWARDS.rescue.fiveMoves;
   btn.textContent = coins >= cost ? '🪙 ' + cost + ' → +5 moves' : '📺 Free → +5 moves';
-  btn.onclick = () => {
-    btn.style.display = 'none';
-    if (coins >= cost) { coins -= cost; saveGame(); }
-    else showRewardAd(() => {});
+  const giveMoves = () => {          // the rescue only lands once the coins are paid or the ad is watched
     moves += 5;
     state = 'play';
     el('overlay').classList.add('hidden');
@@ -2187,6 +2187,11 @@ function offerContinue() {
     el('mapBtn').style.display = 'inline-block';
     setHud();
     floaters.push({ text: '+5 moves! Keep going!', x: W / 2, y: boardY + ROWS * cell / 2, vy: -20, life: 1.5, t: 1.5, color: '#ffd93d', size: 22 });
+  };
+  btn.onclick = () => {
+    btn.style.display = 'none';
+    if (coins >= cost) { coins -= cost; saveGame(); giveMoves(); }
+    else showRewardAd(giveMoves);
   };
 }
 function goalMet() {
@@ -2254,7 +2259,7 @@ function nativePlugins() { return (window.Capacitor && window.Capacitor.Plugins)
 function nativeAd() { const p = nativePlugins(); return (p && p.AdMob) || null; }
 function nativeBilling() { const p = nativePlugins(); return (p && p.PlayBilling) || null; }
 
-let adReady = false, adBusy = false, adPaid = false, adOnDone = null;
+let adReady = false, adListened = false, adBusy = false, adPaid = false, adOnDone = null;
 function grantAdReward() {           // pay once, and only when the ad really paid out
   if (adPaid) return;
   adPaid = true;
@@ -2266,7 +2271,7 @@ async function adSetup() {
   if (!A) return false;
   if (adReady) return true;
   await A.initialize();
-  await A.addListener('onRewarded', () => grantAdReward());
+  if (!adListened) { adListened = true; await A.addListener('onRewarded', () => grantAdReward()); }
   try {                              // EU/UK consent must come before any ad
     const info = await A.requestConsentInfo();
     if (info && info.isConsentFormAvailable && info.status !== 'OBTAINED') await A.showConsentForm();
@@ -2291,13 +2296,26 @@ function showRewardAd(onDone) {
       el('shopCoins').textContent = 'Ad not available. Try again.';
     } finally {
       adBusy = false;
-      setTimeout(() => { adOnDone = null; if (state === 'shop') refreshShopHeader(); }, 800);
+      setTimeout(() => { adOnDone = null; refreshShopHeader(); }, 3000);   // the reward can land just after the ad closes
     }
   })();
 }
-function refreshShopHeader() {
-  if (el('shopCoins') && el('shopCoins').textContent.indexOf('📺') === 0) el('shopCoins').innerHTML = ic('coin') + ' ' + coins;
+function resetShopHeader() { el('shopCoins').innerHTML = ic('coin') + ' ' + coins; }
+function refreshShopHeader() {          // clear a leftover ad note, keep a thank-you note
+  const t = (el('shopCoins').textContent || '').trim();
+  if (t.indexOf('📺') === 0 || t.indexOf('Ad not') === 0) resetShopHeader();
 }
+// one payment, one payout: a token already spent can never add coins again
+function grantPaidProduct(productId, token) {
+  const amount = PRODUCTS[productId];
+  if (!amount) return false;
+  if (token && paidTokens.includes(token)) return false;
+  addCoins(amount);
+  if (token) { paidTokens.push(token); if (paidTokens.length > 200) paidTokens = paidTokens.slice(-200); }
+  saveGame();
+  return true;
+}
+let buying = false;
 // real Play purchase; the coins are granted only after Google Play confirms it
 async function buyProduct(productId) {
   const amount = PRODUCTS[productId];
@@ -2307,21 +2325,35 @@ async function buyProduct(productId) {
     el('shopCoins').textContent = '🪙 ' + coins + ' (simulated purchase)';
     return;
   }
+  if (buying) return;                // no double taps on the price button
+  buying = true;
   try {
     el('shopCoins').textContent = 'Opening Play Store…';
     const res = await B.purchase({ productId });
-    if (!res || res.error) {
-      el('shopCoins').textContent = res && res.error ? 'Purchase cancelled' : 'Purchase failed';
-      setTimeout(refreshShopHeader, 1800);
+    const state = res && res.state;
+    if (state === 'pending') {       // money not taken yet: no coins, no token spent
+      el('shopCoins').textContent = 'Payment pending · coins come after Google confirms';
+      setTimeout(resetShopHeader, 5000);
       return;
     }
-    addCoins(amount); sfx.special();
+    if (state !== 'purchased' || !res.purchaseToken) {
+      el('shopCoins').textContent = res && res.error === 'cancelled' ? 'Purchase cancelled' : 'Purchase failed';
+      setTimeout(resetShopHeader, 1800);
+      return;
+    }
+    if (grantPaidProduct(productId, res.purchaseToken)) {
+      sfx.special();
+      el('shopCoins').textContent = '🪙 ' + coins + '  ✓ thank you';
+    } else {
+      el('shopCoins').textContent = '🪙 ' + coins + '  (already added)';   // a repeat answer for the same payment
+    }
     try { await B.consume({ purchaseToken: res.purchaseToken }); } catch (e) {}  // so it can be bought again
-    el('shopCoins').textContent = '🪙 ' + coins + '  ✓ thank you';
-    setTimeout(refreshShopHeader, 2200);
+    setTimeout(resetShopHeader, 2400);
   } catch (e) {
     el('shopCoins').textContent = 'Purchase failed';
-    setTimeout(refreshShopHeader, 1800);
+    setTimeout(resetShopHeader, 1800);
+  } finally {
+    buying = false;
   }
 }
 function simulateAd(onDone) {
@@ -2390,21 +2422,29 @@ el('adCoinsBtn').addEventListener('click', () => {
 });
 el('iapCoins1').addEventListener('click', () => buyProduct('coins_chest'));
 el('iapCoins2').addEventListener('click', () => buyProduct('coin_vault'));
-// coins bought but never delivered (the app closed mid-purchase) are re-granted here
+// coins bought but never delivered (the app closed mid-purchase) are granted here.
+// It runs once per app start and can be tapped by hand, never twice at the same time,
+// and a token that already paid out is skipped.
+let restoring = false;
 async function restorePurchases() {
   const B = nativeBilling();
-  if (!B) return;
+  if (!B || restoring) return;
+  restoring = true;
   try {
     const res = await B.restore({});
     const list = (res && res.purchases) || [];
+    let given = 0;
     for (const p of list) {
-      const amount = PRODUCTS[p.productId];
-      if (!amount) continue;
-      addCoins(amount);
+      if (!p || p.state !== 'purchased' || !p.purchaseToken) continue;   // pending: pay nothing
+      if (grantPaidProduct(p.productId, p.purchaseToken)) given++;
       try { await B.consume({ purchaseToken: p.purchaseToken }); } catch (e) {}
     }
-    if (list.length) { sfx.special(); el('shopCoins').textContent = '🪙 ' + coins + '  ✓ restored'; }
-  } catch (e) {}
+    if (given) { sfx.special(); el('shopCoins').textContent = '🪙 ' + coins + '  ✓ restored'; }
+    else if (list.length) el('shopCoins').textContent = '🪙 ' + coins + '  (already added)';
+  } catch (e) {
+  } finally {
+    restoring = false;
+  }
 }
 addEventListener('load', () => { setTimeout(restorePurchases, 2500); });
 el('restoreBtn').addEventListener('click', () => restorePurchases());
