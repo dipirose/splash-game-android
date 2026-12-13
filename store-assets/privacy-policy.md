@@ -27,38 +27,44 @@ Google account settings — the game does not send it anywhere.
 
 ## Ads
 
-The game has buttons marked "Watch ad". Right now **these ads are simulated**.
-Pressing one shows a short pretend advert inside the game and then gives the
-reward. No advertising network runs, no device identifier is read, and no data
-leaves your phone.
+The game has buttons marked "Watch ad". Pressing one plays a rewarded video ad
+from **Google AdMob** and then gives the reward (a heart, coins or extra moves).
+
+To pick and count an ad, Google may collect and use your device's advertising ID
+and your IP address. That data goes to Google, not to us, and Google's own policy
+covers it: <https://policies.google.com/technologies/ads>. You can reset or delete
+your advertising ID at any time in your Android settings, under Privacy.
+
+Before any ad shows in the EU or the UK, the game asks for your consent.
 
 ## Purchases
 
-The shop has buttons marked `$0.99` and `$4.99`. **These purchases are also
-simulated.** Pressing one adds play coins to your save and charges nothing. The
-game does not connect to Google Play Billing in this version, and it never sees
-card or payment details.
+The shop sells coin packs marked `$0.99` and `$4.99`. **Google Play handles the
+payment.** The game never sees or stores your card number, your address or your
+name. Google Play sends the game a purchase token so it can add the coins; the
+token is used once, then used up, and it is not sent to us.
 
-## No tracking
+## No analytics, no account
 
-The game has no analytics, no crash reporting, no advertising identifier and no
-account or sign-in. It does not ask for your name, email, location, contacts,
-photos or microphone.
+The game has no analytics, no crash reporting, no account and no sign-in. It does
+not ask for your name, email, location, contacts, photos or microphone. The only
+third-party code in the app is Google AdMob for ads and Google Play Billing for
+purchases, both described above. Your game progress is never uploaded.
 
 ## Internet permission
 
-The Android build declares the internet permission because the app is packaged
-as a web app. In this version the game does not use it to send data about you.
+The Android build uses the internet for two things only: Google's ad service, and
+the Google Play purchase flow.
 
 ## Children
 
-The game is suitable for all ages and collects no data from anyone, including
-children.
+The game is suitable for all ages. It shows rewarded ads only when the player taps
+a button marked "Watch ad", and it collects nothing beyond what is described above.
 
 ## Changes
 
-If a later version adds real ads or real purchases, this page will be updated
-before that version is released, and the Google Play listing will say so.
+If a later version adds analytics, accounts or a new advertising partner, this
+page will be updated before that version is released.
 
 ## Contact
 

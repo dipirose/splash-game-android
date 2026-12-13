@@ -650,9 +650,10 @@
       <div class="shopRow"><span><svg class="ic"><use href="#ic-hammer"/></svg> Hammer</span><button class="miniBtn buyBtn" id="buyHammer" data-k="hammer" data-c="80"><svg class="ic"><use href="#ic-coin-dark"/></svg> 80</button></div>
       <div class="shopRow"><span><svg class="ic"><use href="#ic-shuffle"/></svg> Shuffle</span><button class="miniBtn buyBtn" id="buyShuffle" data-k="shuffle" data-c="60"><svg class="ic"><use href="#ic-coin-dark"/></svg> 60</button></div>
       <div class="shopRow"><span><svg class="ic"><use href="#ic-net"/></svg> Net (5 free moves)</span><button class="miniBtn buyBtn" id="netBuyBtn" data-k="net" data-c="120"><svg class="ic"><use href="#ic-coin-dark"/></svg> 120</button></div>
-      <div class="shopRow" style="border-color:var(--frame)"><span><svg class="ic"><use href="#ic-gift"/></svg> <b>Coin chest</b><br><small style="color:var(--ink2)">placeholder for Play Billing</small></span><button class="miniBtn" id="iapCoins1">$0.99</button></div>
-      <div class="shopRow" style="border-color:var(--frame)"><span><svg class="ic"><use href="#ic-castle"/></svg> <b>Coin vault</b><br><small style="color:var(--ink2)">placeholder for Play Billing</small></span><button class="miniBtn" id="iapCoins2">$4.99</button></div>
-      <p style="color:var(--ink2);font-size:12px;text-align:center;margin-top:10px">Ads are simulated placeholders — real AdMob comes with the Android build.</p>
+      <div class="shopRow" style="border-color:var(--frame)"><span><svg class="ic"><use href="#ic-gift"/></svg> <b>Coin chest</b><br><small style="color:var(--ink2)">400 coins · one-time</small></span><button class="miniBtn" id="iapCoins1">$0.99</button></div>
+      <div class="shopRow" style="border-color:var(--frame)"><span><svg class="ic"><use href="#ic-castle"/></svg> <b>Coin vault</b><br><small style="color:var(--ink2)">1600 coins · one-time</small></span><button class="miniBtn" id="iapCoins2">$4.99</button></div>
+      <p id="shopNote" style="color:var(--ink2);font-size:12px;text-align:center;margin-top:10px">Ads and payments are handled by Google Play.</p>
+      <p id="shopRestore" style="display:none;text-align:center;margin:0 0 6px"><button class="linkBtn" id="restoreBtn">Restore purchases</button></p>
       <h3 style="color:var(--gold2);margin:16px 0 6px;text-align:center"><svg class="ic"><use href="#ic-gem"/></svg> Gems</h3>
       <p style="font-size:11px;color:var(--ink2);text-align:center;margin:0 0 6px">Earned from pass tiers, weekly quests and restored castles.</p>
       <div class="shopRow" style="border-color:var(--frame)"><span id="gemCoinsLabel">💎 8 → 🪙 240 coins</span><button class="miniBtn gemBtn" id="gemCoinsBtn" data-gem="8" data-kind="coins">Convert</button></div>
@@ -2178,7 +2179,7 @@ function offerContinue() {
   btn.onclick = () => {
     btn.style.display = 'none';
     if (coins >= cost) { coins -= cost; saveGame(); }
-    else simulateAd(() => {});
+    else showRewardAd(() => {});
     moves += 5;
     state = 'play';
     el('overlay').classList.add('hidden');
@@ -2218,7 +2219,7 @@ function startBtnDefault() {
   else if (state === 'lose') { startLevel(); }
   else if (state === 'shuffle') { el('overlay').classList.add('hidden'); reshuffle(); state = 'play'; }
   else if (state === 'nohearts') {
-    simulateAd(() => { lives = Math.min(5, lives + 1); saveGame(); el('livesPill').textContent = livesLabel(); startRun(unlocked); });
+    showRewardAd(() => { lives = Math.min(5, lives + 1); saveGame(); el('livesPill').textContent = livesLabel(); startRun(unlocked); });
   }
   else startRun(unlocked);
 }
@@ -2237,6 +2238,92 @@ for (const [btnId, key] of [['eqHammer', 'hammer'], ['eqShuffle', 'shuffle'], ['
 el('preMapBtn').addEventListener('click', () => { el('preOverlay').classList.add('hidden'); openMap(); });
 
 // ================= Mock ads & shop (placeholders for AdMob / Play Billing) =================
+// ================= Ads & purchases =================
+// Google's TEST ids: ads really show in the app, but they earn no money.
+// Swap in your own ids from admob.google.com before you want revenue, and put the
+// matching App ID in android/app/src/main/AndroidManifest.xml.
+const ADS = {
+  rewardedAdUnit: 'ca-app-pub-3940256099942544/5224354917',
+  testing: true
+};
+// Product ids you create in Play Console > Monetize > Products > In-app products.
+// The coin amounts come from REWARDS.iap, so the economy numbers stay in one place.
+const PRODUCTS = { coins_chest: REWARDS.iap.chestCoins, coin_vault: REWARDS.iap.vaultCoins };
+
+function nativePlugins() { return (window.Capacitor && window.Capacitor.Plugins) || null; }
+function nativeAd() { const p = nativePlugins(); return (p && p.AdMob) || null; }
+function nativeBilling() { const p = nativePlugins(); return (p && p.PlayBilling) || null; }
+
+let adReady = false, adBusy = false, adPaid = false, adOnDone = null;
+function grantAdReward() {           // pay once, and only when the ad really paid out
+  if (adPaid) return;
+  adPaid = true;
+  const f = adOnDone; adOnDone = null;
+  if (f) f();
+}
+async function adSetup() {
+  const A = nativeAd();
+  if (!A) return false;
+  if (adReady) return true;
+  await A.initialize();
+  await A.addListener('onRewarded', () => grantAdReward());
+  try {                              // EU/UK consent must come before any ad
+    const info = await A.requestConsentInfo();
+    if (info && info.isConsentFormAvailable && info.status !== 'OBTAINED') await A.showConsentForm();
+  } catch (e) {}
+  adReady = true;
+  return true;
+}
+function showRewardAd(onDone) {
+  if (!nativeAd()) { simulateAd(onDone); return; }   // browser build: keep the pretend ad
+  if (adBusy) return;
+  adBusy = true; adPaid = false; adOnDone = onDone;
+  el('shopCoins').textContent = '📺 Ad loading…';
+  (async () => {
+    const A = nativeAd();
+    try {
+      await adSetup();
+      await A.prepareRewardVideoAd({ adId: ADS.rewardedAdUnit, isTesting: ADS.testing });
+      const item = await A.showRewardVideoAd();
+      if (item && (item.type || item.amount)) grantAdReward();
+    } catch (e) {
+      adOnDone = null;
+      el('shopCoins').textContent = 'Ad not available. Try again.';
+    } finally {
+      adBusy = false;
+      setTimeout(() => { adOnDone = null; if (state === 'shop') refreshShopHeader(); }, 800);
+    }
+  })();
+}
+function refreshShopHeader() {
+  if (el('shopCoins') && el('shopCoins').textContent.indexOf('📺') === 0) el('shopCoins').innerHTML = ic('coin') + ' ' + coins;
+}
+// real Play purchase; the coins are granted only after Google Play confirms it
+async function buyProduct(productId) {
+  const amount = PRODUCTS[productId];
+  const B = nativeBilling();
+  if (!B) {                          // browser preview: same behaviour as before, simulated
+    addCoins(amount); sfx.special();
+    el('shopCoins').textContent = '🪙 ' + coins + ' (simulated purchase)';
+    return;
+  }
+  try {
+    el('shopCoins').textContent = 'Opening Play Store…';
+    const res = await B.purchase({ productId });
+    if (!res || res.error) {
+      el('shopCoins').textContent = res && res.error ? 'Purchase cancelled' : 'Purchase failed';
+      setTimeout(refreshShopHeader, 1800);
+      return;
+    }
+    addCoins(amount); sfx.special();
+    try { await B.consume({ purchaseToken: res.purchaseToken }); } catch (e) {}  // so it can be bought again
+    el('shopCoins').textContent = '🪙 ' + coins + '  ✓ thank you';
+    setTimeout(refreshShopHeader, 2200);
+  } catch (e) {
+    el('shopCoins').textContent = 'Purchase failed';
+    setTimeout(refreshShopHeader, 1800);
+  }
+}
 function simulateAd(onDone) {
   const prev = el('startBtn').textContent;
   el('startBtn').textContent = '📺 Ad playing… 2s';
@@ -2253,6 +2340,13 @@ function simulateAd(onDone) {
 }
 function openShop() {
   el('shopCoins').innerHTML = ic('coin') + ' ' + coins;
+  const note = el('shopNote');
+  if (note) note.textContent = nativeAd() || nativeBilling()
+    ? 'Ads and payments are handled by Google Play.'
+    : 'Browser preview: ads and purchases are simulated.';
+  if (nativeBilling()) el('shopRestore').style.display = 'inline-block';
+  el('iapCoins1').parentElement.querySelector('small').textContent = REWARDS.iap.chestCoins + ' coins · one-time';
+  el('iapCoins2').parentElement.querySelector('small').textContent = REWARDS.iap.vaultCoins + ' coins · one-time';
   el('adCoinsLabel').innerHTML = ic('coin') + ' +' + REWARDS.ad.coins + ' coins';
   const setPrice = (id, cost) => { const b = el(id); b.dataset.c = cost; b.innerHTML = ic('coin-dark') + ' ' + cost; };
   setPrice('buyHammer', REWARDS.shop.hammer);
@@ -2289,15 +2383,31 @@ document.querySelectorAll('.buyBtn').forEach(b => b.addEventListener('click', ()
   setTimeout(() => b.textContent = '🪙 ' + cost, 900);
 }));
 el('adRefillBtn').addEventListener('click', () => {
-  simulateAd(() => { lives = Math.min(5, lives + 1); saveGame(); el('shopCoins').textContent = '🪙 ' + coins; el('livesPill').textContent = livesLabel(); });
-  el('shopCoins').textContent = '📺 Ad playing…';
+  showRewardAd(() => { lives = Math.min(5, lives + 1); saveGame(); el('shopCoins').textContent = '🪙 ' + coins; el('livesPill').textContent = livesLabel(); });
 });
 el('adCoinsBtn').addEventListener('click', () => {
-  simulateAd(() => { addCoins(REWARDS.ad.coins); });
-  el('shopCoins').textContent = '📺 Ad playing…';
+  showRewardAd(() => { addCoins(REWARDS.ad.coins); });
 });
-el('iapCoins1').addEventListener('click', () => { addCoins(REWARDS.iap.chestCoins); sfx.special(); el('shopCoins').textContent = '🪙 ' + coins + ' (simulated purchase)'; });
-el('iapCoins2').addEventListener('click', () => { addCoins(REWARDS.iap.vaultCoins); sfx.special(); el('shopCoins').textContent = '🪙 ' + coins + ' (simulated purchase)'; });
+el('iapCoins1').addEventListener('click', () => buyProduct('coins_chest'));
+el('iapCoins2').addEventListener('click', () => buyProduct('coin_vault'));
+// coins bought but never delivered (the app closed mid-purchase) are re-granted here
+async function restorePurchases() {
+  const B = nativeBilling();
+  if (!B) return;
+  try {
+    const res = await B.restore({});
+    const list = (res && res.purchases) || [];
+    for (const p of list) {
+      const amount = PRODUCTS[p.productId];
+      if (!amount) continue;
+      addCoins(amount);
+      try { await B.consume({ purchaseToken: p.purchaseToken }); } catch (e) {}
+    }
+    if (list.length) { sfx.special(); el('shopCoins').textContent = '🪙 ' + coins + '  ✓ restored'; }
+  } catch (e) {}
+}
+addEventListener('load', () => { setTimeout(restorePurchases, 2500); });
+el('restoreBtn').addEventListener('click', () => restorePurchases());
 document.querySelectorAll('.gemBtn').forEach(b => b.addEventListener('click', () => {
   const cost = +b.dataset.gem, kind = b.dataset.kind, G = REWARDS.gems;
   if (gems < cost) {
