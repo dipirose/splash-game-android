@@ -3696,7 +3696,8 @@ function trySwap(a, b) {
         const other = (pa.t === PEARL) ? a : b;
         const otherT = grid[other.r][other.c].t;
         clearPiece(pearlPos.r, pearlPos.c);        // remove the pearl itself
-        if (otherT === WAVE || otherT === PUFFER) pearlSpecialCombo(otherT);
+        if (otherT === SPLASH) clearPiece(other.r, other.c); // splash+pearl: remove the splash, then storm in splashes
+        if (otherT === WAVE || otherT === PUFFER || otherT === SPLASH) pearlSpecialCombo(otherT);
         else if (otherT < TYPES.length) clearAllOfColor(otherT);
         else clearPiece(other.r, other.c);
       } else if (pa.t === WAVE && pb.t === WAVE) {
@@ -3705,6 +3706,15 @@ function trySwap(a, b) {
         comboBigBlast(b.r, b.c);
       } else if ((pa.t === WAVE && pb.t === PUFFER) || (pa.t === PUFFER && pb.t === WAVE)) {
         comboBigCross(b.r, b.c);
+      } else if (pa.t === SPLASH || pb.t === SPLASH) {
+        // splash pair-up: clear both gems, then add the bigger shape on top
+        const spPos = (pa.t === SPLASH) ? b : a;   // the splash moved with the swap
+        const otherT = (pa.t === SPLASH) ? pb.t : pa.t;
+        clearPiece(a.r, a.c);
+        clearPiece(b.r, b.c);
+        if (otherT === SPLASH) comboTidalStar(spPos.r, spPos.c);
+        else if (otherT === WAVE) comboSplashCross(spPos.r, spPos.c);
+        else comboSplashBlast(spPos.r, spPos.c);
       } else {
         clearPiece(b.r, b.c);
         clearPiece(a.r, a.c);
@@ -4066,7 +4076,43 @@ function comboBigBlast(r, c) { // puffer+puffer: 5×5 mega blast
   for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) clearPiece(r + dr, c + dc);
   comboScore(600, '💥 MEGA BLAST');
 }
-function pearlSpecialCombo(kind) { // pearl+wave/puffer: turn the biggest color into kind, detonate all
+function comboTidalStar(r, c) { // splash+splash: both full diagonals, plus the full row
+  lastCombo = 'tidalstar';
+  bigRipple(r, c, '#9ff0ff');
+  spawnFairies(cellCenter(r, c).x, cellCenter(r, c).y, 34);
+  summonFairyGodmother(W / 2, -70, 3);
+  const reach = Math.max(ROWS, COLS);
+  for (let d = 1; d < reach; d++) {
+    clearPiece(r + d, c + d); clearPiece(r + d, c - d);
+    clearPiece(r - d, c + d); clearPiece(r - d, c - d);
+  }
+  for (let i = 0; i < COLS; i++) clearPiece(r, i);
+  comboScore(700, '💧 TIDAL STAR');
+}
+function comboSplashCross(r, c) { // splash+wave: row, column, and both diagonal arms
+  lastCombo = 'splashcross';
+  bigRipple(r, c, '#7ad7f6');
+  spawnFairies(cellCenter(r, c).x, cellCenter(r, c).y, 36);
+  for (let i = 0; i < COLS; i++) clearPiece(r, i);
+  for (let i = 0; i < ROWS; i++) clearPiece(i, c);
+  for (let d = 1; d <= 3; d++) {
+    clearPiece(r + d, c + d); clearPiece(r + d, c - d);
+    clearPiece(r - d, c + d); clearPiece(r - d, c - d);
+  }
+  comboScore(800, '🌊 SPLASH CROSS');
+}
+function comboSplashBlast(r, c) { // splash+puffer: 3x3 blast plus both diagonal arms
+  lastCombo = 'splashblast';
+  bigRipple(r, c, '#ff9f68');
+  spawnFairies(cellCenter(r, c).x, cellCenter(r, c).y, 32);
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) clearPiece(r + dr, c + dc);
+  for (let d = 1; d <= 3; d++) {
+    clearPiece(r + d, c + d); clearPiece(r + d, c - d);
+    clearPiece(r - d, c + d); clearPiece(r - d, c - d);
+  }
+  comboScore(700, '💫 SPLASH BLAST');
+}
+function pearlSpecialCombo(kind) { // pearl+wave/puffer/splash: turn the biggest color into kind, detonate all
   lastCombo = 'pearlcombo';
   spawnFairies(W / 2, boardY + ROWS * cell / 2, 60);
   summonFairyGodmother(W / 2, -80, 3.4);
@@ -4134,10 +4180,11 @@ function compactSegment(c, top, bottom, anims) {
       write--;
     }
   }
-  // only the topmost segment refills from the spawn zone
-  if (top === 0) {
-    let spawnRow = -1;
-    for (let r = write; r >= 0; r--) {
+  // every segment refills: a column split by a box/chain would otherwise keep
+  // permanent holes under the blocker, so pieces rise from just above the split
+  {
+    let spawnRow = top - 1;
+    for (let r = write; r >= top; r--) {
       const p = makePiece(r, c);
       const from = cellCenter(spawnRow, c), to = cellCenter(r, c);
       p.x = from.x; p.y = from.y;

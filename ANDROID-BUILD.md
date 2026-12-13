@@ -115,15 +115,77 @@ cd android
 10. **Pricing:** Free. Set up **Google Play Billing** before enabling real IAPs
     (the shop's `$0.99/$4.99` buttons are placeholders wired for simulation).
 
-## Monetization TODO before launch (code work)
+## Monetization: what is in the game today
 
-- [ ] Replace `simulateAd()` calls with the AdMob Capacitor plugin
-      (`npm install @capacitor-community/admob`) — placements already exist:
-      heart refill, +500 coins, +5 moves rescue
-- [ ] Replace IAP placeholders with Play Billing
-      (`npm install @capacitor-community/in-app-purchases` or RevenueCat)
-- [ ] Decide the real economy: heart regen 15 min is developer-friendly pacing;
-      most match-3s start gentler (5–10 min) then slow down
+All of it is **simulated**. The game earns nothing yet.
+
+**Ad placements that already exist** (each calls `simulateAd()`, a fake 2-second
+wait that then pays out):
+
+| Where | Button | Reward |
+| --- | --- | --- |
+| Out of hearts | `📺 Watch ad → +1 ❤️` on the overlay | 1 heart |
+| Shop | `Watch ad` on Refill hearts | 1 heart |
+| Shop | `Watch ad` on +100 coins | `REWARDS.ad.coins` |
+| Level lost | `📺 Free → +5 moves` rescue | 5 moves |
+
+**Purchase placeholders** in the shop: Coin chest `$0.99` (`iapCoins1`) and
+Coin vault `$4.99` (`iapCoins2`). They only add coins and print
+"simulated purchase". Gems and coins are earned in game; nothing is bought.
+
+## Steps to real ads (AdMob)
+
+1. Create a **Google AdMob** account (admob.google.com) and add the app
+   *Splash Match*, platform Android, package `com.splashmatch.game`.
+2. AdMob gives you an **App ID** (`ca-app-pub-…~…`) and, per ad type, an
+   **ad unit ID** (`ca-app-pub-…/…`). Make three units: one rewarded
+   (hearts/coins/moves), one interstitial (between levels, optional) and
+   one banner (optional).
+3. Put the App ID in `android/app/src/main/AndroidManifest.xml`:
+   ```xml
+   <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID"
+              android:value="ca-app-pub-…~…"/>   <!-- real ID -->
+   ```
+   and add `<uses-permission android:name="com.google.android.gms.permission.AD_ID"/>`.
+4. `npm install @capacitor-community/admob`, then `npx cap sync android`.
+   `scripts/sync-web.js` only copies the game, so the plugin is added by hand once.
+5. In `splash-match.html`, make `simulateAd()` call the plugin's
+   `AdMob.showRewardVideoAd()` and pay out only in the reward callback. Keep
+   `simulateAd()` for the browser build: check for `window.Capacitor` and fall
+   back. One function, one place to change.
+6. Add a **consent screen** (Google UMP / `requestConsentInfo`). EU and UK users
+   need it before any ad shows.
+7. Test with AdMob **test ad unit IDs** first. Never tap your own live ads.
+8. In Play Console fill **Ads → contains ads = Yes**, and in the **Data safety**
+   form declare *Device or other IDs (advertising ID)* collected and shared for
+   advertising. The old "no data collected" answer becomes wrong once AdMob is in.
+
+## Steps to real purchases (Google Play Billing)
+
+1. Upload the AAB to **Internal testing** first. Billing products cannot be made
+   before the app exists in the console.
+2. Play Console → **Monetize → Products → In-app products**. Create the products
+   with the same IDs the game will request, for example
+   `coins_chest` ($0.99) and `coins_vault` ($4.99). Set each to **Active**.
+3. `npm install @capacitor-community/in-app-purchases` (or RevenueCat if you
+   want one dashboard for the numbers), then `npx cap sync android`.
+4. Wire the two shop buttons to `purchase({ productId })`. Give the coins only
+   after the purchase is **acknowledged**, and call `consume()` so the same
+   product can be bought again.
+5. Add the licence testers (Play Console → Setup → Licence testing) and buy with
+   a test account. Test purchases are free.
+6. Optional but safer: verify the purchase token on a small server so a hacked
+   client cannot grant free coins. Small games can start without it.
+
+## Before you upload: still to do
+
+- [ ] Decide the launch plan: **free with no ads** (hide the "Watch ad" buttons
+      until AdMob is ready) or **wait for AdMob + Billing** and launch with both.
+- [ ] Replace the shop text "placeholder for Play Billing" and "Ads are
+      simulated placeholders" once the real SDKs are in.
+- [ ] Privacy policy must mention AdMob and the advertising ID once ads are live.
+- [ ] Heart regen is 15 min. Most match-3 games use 20–30 min; 15 min is generous
+      and gives fewer paid refills. Change it in `REWARDS` if you want more revenue.
 
 ## Store listing draft
 
