@@ -216,9 +216,10 @@ the content-rating answers, and the Data safety table. Short version:
 
 | Item | State |
 | --- | --- |
-| Signed AAB | `android/app/build/outputs/bundle/release/app-release.aab` (versionCode 60) |
+| Signed AAB | `android/app/build/outputs/bundle/release/app-release.aab` (versionCode 61) |
 | Icon / feature graphic / screenshots | `store-assets/` |
-| Privacy policy (in-app + web page) | done — host with Pages |
+| Privacy policy (in-app + web page) | done — hosted on GitHub Pages (`/privacy.html`) |
+| Terms of use | done — `terms.html`, hosted (`/terms.html`) and in-app Settings → Terms of use |
 | Ads + IAP declarations | answered in `store-assets/listing.md` |
 | Target SDK 36, min SDK 24 | compliant |
 | Upload key | generated — back it up |
