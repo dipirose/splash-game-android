@@ -78,15 +78,29 @@ cd android
 
 ## Play Store checklist (in order)
 
+0. **Preflight** — `npm run preflight` prints every launch gate with ✓ / ! / ✗:
+   privacy URL reachable, AdMob ids not the Google test ones, AAB, keystore,
+   assets, www sync and lint. Fix every ✗ before uploading.
 1. **Developer account** — [play.google.com/console](https://play.google.com/console) ($25 once)
-2. **Privacy policy URL** (required) — put `store-assets/index.html` on GitHub Pages as the page
-   (self-contained, no external files); the same text is kept in `store-assets/privacy-policy.md`.
-   Replace the placeholder email in both before publishing.
-3. **Keystore** — already made, do not lose it:
+2. **Privacy policy URL** (required) — the policy is finished and shown in the app
+   (Settings → Privacy policy). The same text is in `store-assets/index.html`,
+   `store-assets/privacy-policy.md` and the root `privacy.html`.
+   Hosting is automated: `.github/workflows/deploy-pages.yml` publishes
+   `privacy.html` to GitHub Pages on every push to `master` (the first run also
+   enables Pages). Just commit + push, then check
+   `https://dipirose.github.io/splash-game-android/privacy.html`.
+   Paste that URL into Play Console → Store presence → Main store listing →
+   Privacy policy. If the workflow cannot enable Pages, turn it on once in
+   **Settings → Pages → Deploy from a branch → master / (root)**.
+3. **Keystore** — exists in this checkout, do not lose it:
    - `android/splash-match.keystore` (alias `splashmatch`, 10,000 days, RSA 2048)
    - `android/keystore.properties` holds the store and key password
 
    Both are gitignored. **Copy both to a password manager or a safe drive now.**
+   This key was generated on 2026-12-14 for the first upload. If the app has
+   *already* been uploaded to Play with a different key, do **not** use this one:
+   restore the original (or reset the upload key in Play Console → Setup → App
+   signing) and rebuild, or Play will reject the update.
    `android/app/build.gradle` already reads `keystore.properties`; if that file is
    missing the release build simply comes out unsigned. On a fresh machine:
    ```bash
@@ -134,33 +148,45 @@ video in the Android app and a fake 2-second wait in the browser):
 The coins are paid only in the AdMob `onRewarded` callback, once per ad.
 
 **Purchases**: Google Play Billing through a small native plugin,
-`android/app/src/main/java/com/splashmatch/game/PlayBillingPlugin.java`. Two
-products, both consumable:
+`android/app/src/main/java/com/splashmatch/game/PlayBillingPlugin.java`. All
+products are created in Play Console → Monetize → Products → In-app products:
 
-| Product id | Shop row | Coins | Price |
-| --- | --- | --- | --- |
-| `coins_chest` | Coin chest | `REWARDS.iap.chestCoins` (400) | $0.99 |
-| `coin_vault` | Coin vault | `REWARDS.iap.vaultCoins` (1600) | $4.99 |
+| Product id | Shop row | Grant | Type | Price |
+| --- | --- | --- | --- | --- |
+| `coins_chest` | Coin chest | 400 coins | consumable | $0.99 |
+| `coin_vault` | Coin vault | 1600 coins | consumable | $4.99 |
+| `gems_pouch` | Gem pouch | 120 gems | consumable | $1.99 |
+| `gems_satchel` | Gem satchel | 420 gems | consumable | $4.99 |
+| `gems_chest` | Gem chest | 1000 gems | consumable | $9.99 |
+| `starter_pack` | Starter bundle | 600 coins, 80 gems, 3+3 boosters, 2 packs, 100 potions | one-time | $2.99 |
+| `pass_premium` | Splash Pass premium | premium track (gems + packs) | one-time | $4.99 |
+| `piggy_bank` | Piggy bank crack | all saved piggy coins | consumable | $1.99 |
 
-Coins are added only after Google Play returns a purchase, then the purchase is
-consumed so it can be bought again. Anything bought but not delivered (app closed
-mid-purchase) is re-granted by `restorePurchases()` when the app opens, and by the
-"Restore purchases" link in the shop.
+Consumables are granted once per purchase token and then consumed, so they can be
+bought again. `starter_pack` and `pass_premium` are one-time unlocks: the game
+guards them with `starterBought` / `pass.premium`, acknowledges them with Google
+Play (never consumes them), and `restorePurchases()` recovers them after a
+reinstall without paying twice.
 
 In a browser (no Capacitor) both paths fall back to the old pretend behaviour, so
 the web build still works for screenshots and testing.
 
 ## Before you earn: what you must supply
 
-1. **Your AdMob App ID.** admob.google.com → add app `com.splashmatch.game` → copy
-   `ca-app-pub-…~…` into `android/app/src/main/AndroidManifest.xml`
-   (`com.google.android.gms.ads.APPLICATION_ID`).
-2. **Your rewarded ad unit.** AdMob → Ad units → create a *Rewarded* unit → paste
-   `ca-app-pub-…/…` into `ADS.rewardedAdUnit` near the top of `splash-match.html`,
-   then set `ADS.testing: false`.
-3. **The two products.** Play Console → Monetize → Products → In-app products →
-   create `coins_chest` at $0.99 and `coin_vault` at $4.99, both Active. Ids must
-   match the shop exactly.
+1. **Your AdMob App ID and rewarded ad unit.** admob.google.com → add app
+   `com.splashmatch.game` and create a *Rewarded* ad unit. Then run one command
+   instead of editing two files:
+   ```bash
+   npm run set-admob -- --app ca-app-pub-…~… --unit ca-app-pub-…/… --live
+   npm run build:release
+   ```
+   `--live` also flips `ADS.testing` to false. Use `--dry-run` first to see the
+   changes without writing.
+2. **The eight products.** Play Console → Monetize → Products → In-app products →
+   create `coins_chest` $0.99, `coin_vault` $4.99, `gems_pouch` $1.99,
+   `gems_satchel` $4.99, `gems_chest` $9.99, `starter_pack` $2.99,
+   `pass_premium` $4.99 and `piggy_bank` $1.99, all Active. Ids must match the
+   shop exactly.
 4. **Test with a licence tester account** (Play Console → Setup → Licence testing).
    Test purchases cost nothing. Never tap your own live ads.
 5. **Declare it in Play Console**: Ads = "contains ads", and in Data safety say the
@@ -168,11 +194,34 @@ the web build still works for screenshots and testing.
 
 ## Before you upload: still to do
 
-- [ ] Replace the placeholder email in `store-assets/privacy-policy.md` and
-      `store-assets/index.html`, host that page, and use its URL in Play Console.
-- [ ] Retake `store-assets/screenshots/02-menu.png` (it shows the old legend text).
+- [ ] Enable GitHub Pages and paste the URL into Play Console (step 2 above).
+- [ ] Add your developer contact email in Play Console → Setup (it is also the
+      contact listed in the privacy policy).
+- [ ] Replace the AdMob **test** App ID (`AndroidManifest.xml`) and rewarded ad
+      unit (`ADS.rewardedAdUnit` in `splash-match.html`) with your own, then set
+      `ADS.testing: false`. Until then ads show but earn nothing.
+- [ ] Create the eight in-app products listed above in
+      Play Console → Monetize → Products → In-app products.
+- [x] Privacy policy finished (in-app + hosted page + markdown), contact and date set.
+- [x] `store-assets/listing.md` — listing copy and every Play Console answer.
+- [x] Screenshots retaken from the current build (`01-board` … `07-story`).
+- [x] In-app Settings shows the full policy instead of a placeholder line.
 - [ ] Heart regen is 15 min. Most match-3 games use 20–30 min; 15 min gives fewer
       paid refills. Change it in `REWARDS` if you want more revenue.
+
+## Play Store readiness sheet
+
+`store-assets/listing.md` contains the exact text to paste for the store listing,
+the content-rating answers, and the Data safety table. Short version:
+
+| Item | State |
+| --- | --- |
+| Signed AAB | `android/app/build/outputs/bundle/release/app-release.aab` (versionCode 60) |
+| Icon / feature graphic / screenshots | `store-assets/` |
+| Privacy policy (in-app + web page) | done — host with Pages |
+| Ads + IAP declarations | answered in `store-assets/listing.md` |
+| Target SDK 36, min SDK 24 | compliant |
+| Upload key | generated — back it up |
 
 ## Store listing draft
 
@@ -194,3 +243,6 @@ Plays offline. One calm puzzle at a time.
 ---
 
 *Generated by Codebuff. Game code: single-file, dependency-free, save persists on device.*
+
+
+Design reference: `DESIGN-DOCUMENT.md` (full game design, economy, architecture and test coverage).

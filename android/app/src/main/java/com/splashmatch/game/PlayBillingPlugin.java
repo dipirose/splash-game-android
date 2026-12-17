@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 
 import com.android.billingclient.api.BillingClient;
 import com.android.billingclient.api.BillingClientStateListener;
+import com.android.billingclient.api.AcknowledgePurchaseParams;
 import com.android.billingclient.api.BillingFlowParams;
 import com.android.billingclient.api.BillingResult;
 import com.android.billingclient.api.ConsumeParams;
@@ -143,6 +144,24 @@ public class PlayBillingPlugin extends Plugin {
         billing().consumeAsync(params, (result, purchaseToken) -> {
             JSObject ret = new JSObject();
             ret.put("consumed", result.getResponseCode() == BillingClient.BillingResponseCode.OK);
+            call.resolve(ret);
+        });
+    }
+
+    // one-time products (starter bundle, premium pass) must be acknowledged, not consumed
+    @PluginMethod
+    public void acknowledge(final PluginCall call) {
+        final String token = call.getString("purchaseToken");
+        if (token == null || token.isEmpty()) {
+            call.resolve(new JSObject());
+            return;
+        }
+        AcknowledgePurchaseParams params = AcknowledgePurchaseParams.newBuilder()
+            .setPurchaseToken(token)
+            .build();
+        billing().acknowledgePurchase(params, result -> {
+            JSObject ret = new JSObject();
+            ret.put("acknowledged", result.getResponseCode() == BillingClient.BillingResponseCode.OK);
             call.resolve(ret);
         });
     }

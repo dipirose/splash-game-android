@@ -103,20 +103,21 @@
     line-height: 1.7;
   }
   footer .wave { display: block; font-size: 18px; letter-spacing: 4px; margin-bottom: 6px; color: var(--cyan); opacity: .8; }
-  /* TODO before publishing: replace the placeholder email below. */
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1>🌊 Splash Match</h1>
-    <div class="sub">Privacy Policy · last updated 11 December 2026</div>
+    <div class="sub">Privacy Policy · last updated 14 December 2026</div>
   </header>
 
   <div class="card highlight">
     <h2>The short version</h2>
-    <p>The game collects no personal data. Nobody sees your game, and nothing is
-    sent to us or to anyone else.</p>
+    <p><strong>We collect no personal data ourselves.</strong> Your game stays on
+    your device. The only data that leaves the app is what Google needs for ads and
+    payments, described below. There is no account, no analytics and no tracking of
+    your play.</p>
   </div>
 
   <div class="card">
@@ -124,7 +125,7 @@
     <p>Your progress is stored on your own device only:</p>
     <ul>
       <li>levels and stars you have earned</li>
-      <li>coins, gems, boosters, lives and the daily timers</li>
+      <li>coins, gems, potions, cups, cards, boosters, lives, story progress and the daily timers</li>
       <li>your settings (sound, music, vibration, theme)</li>
     </ul>
     <p>This is kept in the app's local storage. Deleting the app, or clearing its
@@ -135,56 +136,78 @@
   </div>
 
   <div class="card">
-    <h2>Ads</h2>
-    <p>The game has buttons marked <strong>“Watch ad”</strong>. Pressing one plays a
-    rewarded video ad from <strong>Google AdMob</strong> and then gives the reward.
-    To pick and count an ad, Google may collect and use your device's advertising ID
-    and your IP address. That data goes to Google, not to us, and Google's own policy
+    <h2>Ads (Google AdMob)</h2>
+    <p>A rewarded video plays only when you tap a button marked
+    <strong>“Watch ad”</strong>. To deliver and measure ads, <strong>Google
+    AdMob</strong> may collect your device's advertising ID, IP address and
+    interaction data. That data goes to Google, not to us, and Google's own policy
     covers it: <a href="https://policies.google.com/technologies/ads">policies.google.com/technologies/ads</a>.
-    You can reset or delete your advertising ID in your Android settings, under
-    Privacy.</p>
-    <p>Before any ad shows in the EU or the UK, the game asks for your consent.</p>
+    We receive only aggregate revenue reports — never personal data.</p>
+    <p>You can reset or delete your advertising ID at any time in Android Settings
+    → Privacy → Ads. In the EEA, the UK and US state privacy regions a consent form is shown before any ad, and you can change your choice at any time in the game via <strong>Settings → Ad privacy choices</strong>.</p>
   </div>
 
   <div class="card">
-    <h2>Purchases</h2>
-    <p>The shop sells coin packs marked <code>$0.99</code> and <code>$4.99</code>.
+    <h2>Purchases (Google Play Billing)</h2>
+    <p>The shop sells coin, gem and starter bundles, a premium pass and a piggy-bank crack.
     <strong>Google Play handles the payment.</strong> The game never sees or stores
     your card number, your address or your name. Google Play sends the game a
-    purchase token so it can add the coins; the token is used once, then used up,
-    and it is not sent to us.</p>
+    purchase token so it can deliver the purchase; consumable tokens are used once
+    and then consumed, and permanent unlocks are restored from Google Play on
+    reinstall. Tokens are never sent to us.</p>
   </div>
 
   <div class="card">
-    <h2>No analytics, no account</h2>
-    <p>The game has no analytics, no crash reporting, no account and no sign-in. It
-    does not ask for your name, email, location, contacts, photos or microphone. The
-    only third-party code in the app is Google AdMob for ads and Google Play Billing
-    for purchases, both described above. Your game progress is never uploaded.</p>
+    <h2>No account, no analytics</h2>
+    <p>There is no sign-in, no analytics, no crash reporting, and the game does not
+    request your name, email, location, contacts, photos or microphone. The only
+    third-party code in the app is Google AdMob for ads and Google Play Billing for
+    purchases, both described above. Your game progress is never uploaded.</p>
   </div>
 
   <div class="card">
     <h2>Internet permission</h2>
     <p>The Android build uses the internet for two things only: Google's ad service,
-    and the Google Play purchase flow.</p>
+    and the Google Play purchase flow. When the game is offline it keeps working,
+    and progress is still saved.</p>
   </div>
 
   <div class="card">
     <h2>Children</h2>
-    <p>The game is suitable for all ages. It shows rewarded ads only when the player
-    taps a button marked “Watch ad”, and it collects nothing beyond what is described
-    above.</p>
+    <p>The game is suitable for all ages. It shows ads only when the player taps a
+    button marked “Watch ad”, and it collects nothing beyond what is described above.
+    We do not knowingly collect personal information from children. If you believe a
+    child has provided personal data, contact us and we will help.</p>
+  </div>
+
+  <div class="card">
+    <h2>Your choices</h2>
+    <ul>
+      <li><strong>Reset the advertising ID:</strong> Android Settings → Privacy → Ads.</li>
+      <li><strong>Delete all game data:</strong> Android Settings → Apps → Splash Match
+      → Storage → Clear data, or simply uninstall the app.</li>
+      <li><strong>Ad consent (EEA/UK/US state laws):</strong> change your choice at any time in the game via Settings → Ad privacy choices.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Retention</h2>
+    <p>We hold no personal data, so there is nothing for us to retain or delete. Data
+    stored on your device remains until you clear it or uninstall the app.</p>
   </div>
 
   <div class="card">
     <h2>Changes</h2>
     <p>If a later version adds analytics, accounts or a new advertising partner, this
-    page will be updated before that version is released.</p>
+    page will be updated before that version is released, and the date at the top
+    will change.</p>
   </div>
 
   <div class="card">
     <h2>Contact</h2>
-    <p>Questions about this policy: <strong>[your email address here]</strong></p>
+    <p>Privacy questions: open an issue at
+    <a href="https://github.com/dipirose/splash-game-android/issues">github.com/dipirose/splash-game-android/issues</a>,
+    or use the developer email shown on the Splash Match Google Play listing.</p>
   </div>
 
   <footer>

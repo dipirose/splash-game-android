@@ -8,7 +8,9 @@
     "build:release": "node scripts/build-android.js release",
     "build:debug": "node scripts/build-android.js debug",
     "open:android": "npx cap open android",
-    "icons": "node scripts/make-icons.js"
+    "icons": "node scripts/make-icons.js",
+    "preflight": "node scripts/store-preflight.js",
+    "set-admob": "node scripts/set-admob-ids.js"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.5.2"

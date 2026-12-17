@@ -1,0 +1,49 @@
+# Publishes the privacy policy and terms to GitHub Pages on every push to master.
+# The site only contains those two pages, so nothing else from the repo is served.
+# The first run also enables Pages (configure-pages with enablement: true).
+#
+# After it runs once, the URLs are:
+#   https://dipirose.github.io/splash-game-android/privacy.html
+#   https://dipirose.github.io/splash-game-android/terms.html
+name: Deploy policies to Pages
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the site (policies only)
+        run: |
+          mkdir -p _site
+          cp privacy.html _site/index.html
+          cp privacy.html _site/privacy.html
+          cp terms.html _site/terms.html
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
