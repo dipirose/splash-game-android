@@ -1,6 +1,6 @@
 # Splash Match — Game Design Document
 
-**Version:** 1.0 (build v60) · **Date:** 17 December 2026
+**Version:** 1.0 (build v61) · **Date:** 17 December 2026
 **Platform:** Android (Capacitor 8 WebView), single HTML5 canvas build
 **Package:** `com.splashmatch.game` · **Genre:** Match-3 puzzle with meta progression
 **Theme:** Ocean crystal fairy tale — the Coral Court, the Tide Crystal and the Crystal Fairy
@@ -272,12 +272,15 @@ Daily/weekly reset keys, event points system, rotating daily gem deal, ad-pack/a
 
 - Single-player, **no servers, no accounts, no analytics, no personal data collected**. Progress stays on device.
 - Privacy policy in-app (Settings → Privacy policy), hosted page (`privacy.html`), and markdown copy; lists on-device data, AdMob advertising ID use, Google Play Billing token handling, children's section, choices, contact.
+- Terms of Use in-app (Settings → Terms of use) and hosted (`terms.html`): personal licence, virtual items (no real-world value, no trading/cash-out), Google Play purchases, refunds, liability, governing law, third-party notices.
+- Third-party component notices in `NOTICE.md` (Capacitor, Capacitor AdMob plugin, Google AdMob, Play Billing, AndroidX); all game art/sound original and code-drawn.
 - Ads are rewarded/opt-in only. EEA/UK consent requested before ads.
+- Hosted at GitHub Pages: `https://dipirose.github.io/splash-game-android/privacy.html` and `/terms.html` (workflow `.github/workflows/deploy-pages.yml`).
 - Store listing copy and Play Console answers in `store-assets/listing.md`; data safety and content-rating answers prepared.
 
 ---
 
-## 11. Test Coverage (v60 regression run)
+## 11. Test Coverage (v60 regression run; v61 adds in-app Terms text only — script syntax checked)
 
 Automated in-browser playtest against the live build (all passed):
 
@@ -326,7 +329,9 @@ Automated in-browser playtest against the live build (all passed):
 | `scripts/store-preflight.js` | Launch checklist (privacy URL, AdMob IDs, products, AAB, assets) |
 | `scripts/set-admob-ids.js` | Writes live AdMob IDs and flips `ADS.testing` |
 | `store-assets/listing.md` | Store copy, content rating, data safety answers |
-| `store-assets/privacy-policy.md`, `privacy.html` | Privacy policy copies |
+| `store-assets/privacy-policy.md`, `privacy.html`, `terms.html` | Privacy policy and Terms of Use copies |
+| `NOTICE.md` | Third-party component licences and notices |
+| `.github/workflows/deploy-pages.yml` | Publishes `privacy.html` + `terms.html` to GitHub Pages |
 | `store-assets/icons/`, `icon-guide.html`, `game-icons-guide.png`, `combos-sheet.png` | Icon art guide and combo sheet |
 | `store-assets/screenshots/01…07` | Store screenshots (board, menu, map, court, cards, cups, story) |
 | `ANDROID-BUILD.md` | Build, signing, monetization and launch runbook |
